@@ -43,10 +43,31 @@ class Evidence(BaseModel):
     weight: int
 
 
+# How much doing a missed signal takes (v1.1.0): a profile setting, a small
+# change in a repository, real work, or only the calendar.
+Effort = Literal["minutes", "hour", "project", "time"]
+
+
+class Opportunity(BaseModel):
+    """A signal a scorer could have awarded and didn't: the points it is worth,
+    the action that earns it and, where known, where the person stands now."""
+
+    signal: str  # the evidence signal id it would earn
+    points: int = Field(gt=0)
+    action: str  # imperative, neutral wording ("Pin 2 more repositories ...")
+    now: str | None = None  # where the person stands ("1 pinned", "8 of 10")
+    effort: Effort
+    # Set when the signal counts only from this tier up (licences: Professional).
+    unlocks_at: TierName | None = None
+
+
 class ScoreResult(BaseModel):
     points: int = Field(ge=0)
     max_points: int = Field(gt=0)
     evidence: list[Evidence] = Field(default_factory=list)
+    # What this bucket didn't award, and how to earn it. Empty on reports
+    # stored before v1.1.0.
+    missed: list[Opportunity] = Field(default_factory=list)
 
     @field_validator("points")
     @classmethod
@@ -81,6 +102,9 @@ class Repo(BaseModel):
 
 class Profile(BaseModel):
     username: str
+    # The public name and avatar from GitHub's user record, for the report header.
+    display_name: str | None = None
+    avatar_url: str | None = None
     bio: str | None
     profile_readme_chars: int  # visible text, HTML comments excluded
     followers: int
@@ -121,6 +145,14 @@ class Profile(BaseModel):
     workflow_counts: dict[str, int] = Field(default_factory=dict)
     review_avg_comments: int | None = None
     cross_repo_contribution_count: int | None = None
+    # Whether GitHub answered the queries the external signals come from. When
+    # it refuses one (very active accounts hit its resource limits), ingestion
+    # falls back to zero, so a zero there is "unknown", not "none".
+    external_prs_known: bool = True
+    external_reviews_known: bool = True
+    # Set by depth enrichment when licences count for this analysis (the tier
+    # before enrichment is Professional or above).
+    licences_checked: bool = False
 
 
 class ScoreBreakdown(BaseModel):
@@ -142,6 +174,21 @@ class ScoreBreakdown(BaseModel):
         )
 
 
+class RouteStep(BaseModel):
+    bucket: str  # a ScoreBreakdown field name, e.g. "oss_collab"
+    opportunity: Opportunity
+
+
+class LevelUp(BaseModel):
+    """The cheapest set of moves that reaches the next tier."""
+
+    target_tier: TierName
+    pts_needed: int
+    route: list[RouteStep]
+    # False when even every available move falls short; the rest comes with time.
+    reaches_target: bool
+
+
 class Report(BaseModel):
     username: str
     tier: TierInfo
@@ -149,3 +196,7 @@ class Report(BaseModel):
     breakdown: ScoreBreakdown
     total: int = Field(ge=0, le=100)
     generated_at: datetime
+    # v1.1.0, all optional so reports stored before it still validate.
+    display_name: str | None = None
+    avatar_url: str | None = None
+    level_up: LevelUp | None = None  # None at the top tier

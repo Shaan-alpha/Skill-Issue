@@ -31,7 +31,8 @@ NAMESPACE_RATE_LIMIT = "rate_limit"
 # v2 (v1.0.14): scoring corrections changed reports — retire every cached v1.
 # v3 (v1.0.15): commit activity now spans every public repository.
 # v4 (v1.0.19): Consistency's cadence moved to rolling 30-day windows.
-REPORT_SCHEMA_VERSION = 4
+# v5 (v1.1.0): reports carry missed signals, the level-up route and identity.
+REPORT_SCHEMA_VERSION = 5
 
 # --- TTLs (seconds) ---
 
