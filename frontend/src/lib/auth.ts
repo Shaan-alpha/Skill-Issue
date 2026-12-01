@@ -77,8 +77,11 @@ export async function signOut(): Promise<void> {
   invalidate();
 }
 
+// Sign-in returns to the page it started from: the backend keeps `next` only
+// if it is a path on this site, and the callback redirects there.
 export function signIn(): void {
   if (typeof window !== "undefined") {
-    window.location.href = backendUrl("/auth/login");
+    const here = window.location.pathname + window.location.search;
+    window.location.href = `${backendUrl("/auth/login")}?next=${encodeURIComponent(here)}`;
   }
 }

@@ -1,5 +1,6 @@
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
+import pytest
 import respx
 from httpx import ASGITransport, AsyncClient
 from httpx import Response as HTTPXResponse
@@ -224,3 +225,110 @@ async def test_logout_idempotent_without_cookie():
     async with await _client() as ac:
         r = await ac.post("/auth/logout")
     assert r.status_code == 204
+
+
+# --- v1.0.19 (F-20): sign-in returns to the page it started from. ----------
+# The callback always redirected to "/", so "Sign in to save this analysis" on
+# a report sent people to the home page to search for the profile again.
+def _cookie_value(r, name: str) -> str | None:
+    for header in r.headers.get_list("set-cookie"):
+        if header.startswith(f"{name}="):
+            return unquote(header.split(";", 1)[0].split("=", 1)[1].strip('"'))
+    return None
+
+
+async def _login(monkeypatch, next_value: str):
+    from app.auth import oauth as oauth_mod
+    from app.settings import Settings
+
+    monkeypatch.setattr(
+        oauth_mod,
+        "settings",
+        Settings(
+            github_oauth_client_id="abc",
+            oauth_redirect_url="http://localhost:8000/auth/callback",
+        ),
+    )
+    async with await _client() as ac:
+        return await ac.get("/auth/login", params={"next": next_value})
+
+
+@pytest.mark.parametrize("path", ["/u/octocat", "/me?sort=recent&page=2"])
+async def test_login_keeps_a_same_site_next(monkeypatch, path):
+    r = await _login(monkeypatch, path)
+    assert r.status_code == 302
+    assert _cookie_value(r, "si_oauth_next") == path
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "//evil.example",
+        "https://evil.example",
+        "/\\evil.example",
+        "javascript:alert(1)",
+        "/auth/login",
+        "/\t/evil.example",
+        "/" + "a" * 512,
+    ],
+)
+async def test_login_drops_an_unsafe_next(monkeypatch, path):
+    r = await _login(monkeypatch, path)
+    assert r.status_code == 302
+    assert r.headers["location"].startswith("https://github.com/login/oauth/authorize?")
+    assert not _cookie_value(r, "si_oauth_next")
+
+
+async def _signed_in_callback(db, monkeypatch, next_cookie: str | None):
+    import base64
+    import secrets
+
+    monkeypatch.setenv("GITHUB_OAUTH_CLIENT_ID", "test-id")
+    monkeypatch.setenv("GITHUB_OAUTH_CLIENT_SECRET", "test-secret")
+    monkeypatch.setenv("OAUTH_REDIRECT_URL", "http://localhost:8000/auth/callback")
+    monkeypatch.setenv(
+        "SESSION_TOKEN_ENC_KEY", base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
+    )
+    respx.post("https://github.com/login/oauth/access_token").mock(
+        return_value=HTTPXResponse(200, json={"access_token": "ghp_test", "token_type": "bearer"})
+    )
+    respx.get("https://api.github.com/user").mock(
+        return_value=HTTPXResponse(
+            200,
+            json={"id": 583231, "login": "octocat", "name": "The Octocat", "avatar_url": None},
+        )
+    )
+    await _seed_db_override(db)
+    async with await _client() as ac:
+        ac.cookies.set("si_oauth_state", "test-state-token")
+        if next_cookie is not None:
+            ac.cookies.set("si_oauth_next", next_cookie)
+        r = await ac.get("/auth/callback?code=abc123&state=test-state-token")
+    app.dependency_overrides.clear()
+    return r
+
+
+@respx.mock
+async def test_callback_returns_to_the_stored_page(db, monkeypatch):
+    r = await _signed_in_callback(db, monkeypatch, quote("/u/octocat", safe=""))
+    assert r.status_code == 302
+    assert r.headers["location"] == "/u/octocat"
+    assert any("si_session=" in c for c in r.headers.get_list("set-cookie"))
+    assert _cookie_value(r, "si_oauth_next") == ""  # cleared
+
+
+@respx.mock
+async def test_callback_ignores_a_tampered_next(db, monkeypatch):
+    r = await _signed_in_callback(db, monkeypatch, quote("//evil.example", safe=""))
+    assert r.headers["location"] == "/"
+
+
+async def test_failed_callback_still_lands_on_the_failure_notice(db):
+    await _seed_db_override(db)
+    async with await _client() as ac:
+        ac.cookies.set("si_oauth_state", "expected")
+        ac.cookies.set("si_oauth_next", quote("/u/octocat", safe=""))
+        r = await ac.get("/auth/callback?code=abc&state=different")
+    app.dependency_overrides.clear()
+    _assert_failed_sign_in(r)
+    assert _cookie_value(r, "si_oauth_next") == ""  # cleared
