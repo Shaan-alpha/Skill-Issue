@@ -19,6 +19,39 @@ Format:
 
 ---
 
+## 2026-12-01 — Claude (Opus 5.5) with Shaan — whole-project UX audit, roadmap, v1.0.18 security patch
+
+**Slice:** v1.0.18 (security patch). Before it, a whole-project audit from a UI/UX and an engineering angle, which also set the order of the next four slices.
+
+**Done:**
+- **Audit, inline, no subagents.** A read-only production sweep with headless Chrome over CDP: screenshots at 1440/768/390/360 px while scrolling, console errors and failed requests, overflow, tap targets under 44 px, LCP/CLS and axe-core 4.13 (WCAG 2.2 AA + best practice). Then a code read of `frontend/src` and the backend's scoring, routers and persistence, the open Dependabot alerts, Vercel's runtime errors (none in 7 days) and a look at competing analyzers and 2026 recruiter guides. Working notes, with every finding's evidence and line reference: `.audit/2026-12-01-ux-product-audit.md` (gitignored, like the October audit).
+- **Main findings** (the rest are in PLAN under v1.0.19–v1.2.0):
+  - **Consistency loses 4 points at the start of every month** (F-19). "Committed in each of the last 3 months" counts the current calendar month, so at 10:43Z today a developer with a commit on each of the last 364 days scored 6/10 with the real scorer. The daily refresh writes those dips into `analysis_runs`, which would put a monthly sawtooth into any score history.
+  - **Shaan's public share link `NS1dncwejJR6` no longer resolves**: the backend answers 404. Only a revoke, a re-share or a delete can do that, each a single unconfirmed click in the UI; Shaan doesn't remember doing one.
+  - **The report contradicts its own numbers**: the tier bar shows the within-tier position as "87/100" beside a score of 78, the share card prints "27/100 within tier", and the narrator writes "sub-rank 27" (October's open U5).
+  - **The report's largest card is static filler**, the same marketing copy on every report, and the report never shows whose it is. Signed-out visitors can't share. `/me` loads only the first 20 analyses. Accessibility: contrast 2.68:1, missing landmarks, tap targets under 44 px, no reduced-motion support.
+- **Shaan's rulings:** security patch first, then a bug-fix and accessibility sweep (v1.0.19), then features: v1.1.0 Level-up plan + report header, v1.2.0 sharing for everyone + README badge, v1.3.0 score history then Progress Pulse. The cadence rule becomes rolling 30-day windows. "Add tools" means tools for users. The share link gets investigated in v1.0.19.
+- **v1.0.18, one commit per upgrade:** Next.js and eslint-config-next 16.4.6, opentelemetry-api 1.45.2, happy-dom 21.0.4, then the version bump and docs. PLAN now carries the four proposed slices; Progress Pulse folds into v1.3.0.
+- **Verification (local):** backend 845 passed with the 84 DB fixtures skipped (CI runs them against Postgres); frontend 153 tests, tsc, ESLint and the Next 16.4.6 production build; both audit gates clean with CI's own commands.
+
+**Decisions:**
+- **Only the security fixes ship.** Dependabot's #155 is Sentry 11 (a major, with v1.0.16's privacy checks still to do, and it fails typechecking), so the glob/minimatch build-time advisories wait for the runtime-majors slice. The routine updates (#157, #158, #160, #161) wait too.
+- **opentelemetry-api held at 1.45.2**, the release with the fix: 1.45.3 came out today with no release notes.
+- **happy-dom 21 comes forward** from the test-toolchain slice: its two high advisories are fixed only in 21.
+- **The toolchain slices lose their numbers.** They had moved four times; they keep their names until scheduled.
+
+**Learned / surprises:**
+- The first pass overclaimed the Next.js advisories ("five reach this app"). Checked against the code, two apply (Cache Components fallback shells, the image optimizer); the `use cache` one needs binary arguments the app never passes, and the rest need root params, `unstable_cache`, self-hosting or the Edge runtime. The commit message was reworded before pushing.
+- Since mid-November every PR's Backend check had failed on the opentelemetry advisory, Dependabot's included.
+- Every Sentry 10.x release pins `glob ^13.0.6`, the vulnerable range.
+- Local `frontend/node_modules` was on Next 16.4.0 while the lockfile said 16.4.3; `npm ci` fixed it. Production was unaffected.
+
+**Blocked / open:** the v1.0.16 production findings not in v1.0.19 (frontend server sends Sentry nothing; share cache never hits; cron success logs; CSP), O2, and the v1.0.16 ledger.
+
+**Next:** push, PR, CI, merge, prod smoke, then pause for Shaan before the tag. Then brainstorm v1.0.19.
+
+---
+
 ## 2026-10-25 — Claude (Opus 5.5) with Shaan — late-October dependency refresh
 
 **Slice:** none. A minor and patch refresh between v1.0.17 and v1.0.18, as PR #128 was in October; it ships with v1.0.18.
