@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ResultsView } from "@/components/results-view";
 import { NotAnIndividual } from "@/components/not-an-individual";
 import { RateLimited } from "@/components/rate-limited";
+import { reportMetadata } from "@/lib/report-metadata";
 import { Report } from "@/types";
 
 interface AuthHints {
@@ -100,6 +101,18 @@ async function loadAuthHints(
   } catch {
     return { analysisId: null, shareSlug: null };
   }
+}
+
+// The same shape as the card page's: params are request data, and this route
+// already renders dynamically (cookies, the analysis), so it adds no new
+// constraint under Cache Components.
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ username: string }>;
+}) {
+  const { username } = await params;
+  return reportMetadata(username);
 }
 
 export default async function AnalysisPage({

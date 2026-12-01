@@ -33,14 +33,14 @@ export default async function CardPage({ params }: PageProps) {
     <main className="container mx-auto max-w-4xl pt-20 pb-16 px-4 sm:px-6">
       <Link
         href={`/u/${encodeURIComponent(report.username)}`}
-        className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
+        className="relative tap-target inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
       >
         <ArrowLeft className="size-3.5" aria-hidden="true" />
         Back to report
       </Link>
 
-      <h1 className="mt-6 text-2xl font-semibold tracking-tight sm:text-3xl">
-        Your Skill Issue card
+      <h1 className="mt-6 break-words text-2xl font-semibold tracking-tight sm:text-3xl">
+        {report.username}&apos;s Skill Issue card
       </h1>
       <p className="mt-2 text-sm text-muted-foreground max-w-prose">
         Drop this anywhere — LinkedIn, X, Discord, your portfolio. Pasting the

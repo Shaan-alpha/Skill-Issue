@@ -12,6 +12,10 @@ from app.persistence.analyses import list_user_analyses
 
 router = APIRouter(tags=["me"])
 
+# 200,000 analyses at 20 a page. Without a ceiling an 18-digit page pushed the
+# offset past Postgres's int64 range: a DataError, so a 500.
+MAX_HISTORY_PAGE = 10_000
+
 
 @router.get("/me")
 async def me(
@@ -37,7 +41,7 @@ async def my_analyses(
     db: DbSession,
     user: Annotated[User, Depends(require_user)],
     sort: Literal["recent", "score_desc", "score_asc"] = Query("recent"),
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=MAX_HISTORY_PAGE),
 ) -> dict[str, Any]:
     rows, total = await list_user_analyses(db, user_id=user.id, sort=sort, page=page, page_size=20)
     serialised: list[dict[str, Any]] = []

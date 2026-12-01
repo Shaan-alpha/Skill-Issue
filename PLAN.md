@@ -66,7 +66,7 @@
 | **v1.0.16** | Privacy patch — Sentry receives no cookies, tokens, secrets, IPs, OAuth values or bodies from errors or transactions; PostHog stores no IP; shadcn CLI removed | ✅ shipped |
 | **v1.0.17** | Dependency advisories — Next.js 16.4.3 (two critical remote-code-execution advisories), DOMPurify 3.4.17, certifi 2026.10.23; no score changes | ✅ shipped |
 | **v1.0.18** | Security patch — Next.js 16.4.6 (seven November advisories), opentelemetry-api 1.45.2, happy-dom 21, cross-spawn 7.1.2 | ✅ shipped |
-| **v1.0.19** | Correctness + accessibility sweep — Consistency month-boundary fix, tier bar, report titles, Safari copy, history pagination, accessibility (2026-12-01 audit) | 📋 proposed |
+| **v1.0.19** | Correctness + accessibility sweep — Consistency month-boundary fix, tier position in points, sign-in returns to its page, report titles, Safari copy, history pagination, accessibility (2026-12-01 audit) | 🚧 in progress |
 | **v1.1.0** | Level-up plan + report header — the points you missed and how to earn them | 📋 proposed |
 | **v1.2.0** | Share everywhere + README badge | 📋 proposed |
 | **v1.3.0** | Progress — in-app score history, then the Progress Pulse email | 📋 proposed |
@@ -1183,9 +1183,11 @@ The narrative-mode CHECK constraint was a third drift in the same family — the
 
 ---
 
-## v1.0.19 — Correctness + accessibility sweep (proposed)
+## v1.0.19 — Correctness + accessibility sweep
 
 **Goal:** Fix what the 2026-12-01 audit found broken or confusing on the report, history and share pages, each fix test-first. No new features.
+
+**Design spec:** [`docs/superpowers/specs/2026-12-01-v1.0.19-correctness-accessibility-design.md`](./docs/superpowers/specs/2026-12-01-v1.0.19-correctness-accessibility-design.md) · **Plan:** [`docs/superpowers/plans/2026-12-01-v1.0.19-correctness-accessibility.md`](./docs/superpowers/plans/2026-12-01-v1.0.19-correctness-accessibility.md)
 
 **Scope (audit IDs from `.audit/2026-12-01-ux-product-audit.md`):**
 - **F-19, scoring:** Consistency's 4-point "committed in each of the last 3 months" counts the current calendar month, so on the 1st every daily committer drops to 6/10 until their next commit, and the daily refresh writes those dips into saved history. **Ruling (Shaan, 2026-12-01): rolling 30-day windows**, a commit in each of the last three 30-day periods counted back from now. Report cache schema bump.
@@ -1195,7 +1197,25 @@ The narrative-mode CHECK constraint was a third drift in the same family — the
 - **F-09:** Shaan's public share link stopped resolving between 2026-10-14 and 2026-12-01; investigate with a read-only query (only a revoke, a re-share or a delete can do it).
 - **F-10, F-11:** `/me` shows only the first 20 saved analyses; a signed-out `/me` redirects home without a word.
 - **F-12, F-13, accessibility:** contrast (2.68:1), landmarks, headings, tap targets under 44 px, the tier bar's contradictory ARIA, and no reduced-motion support.
+- **F-20 (found by the design review):** every sign-in lands on the home page, because the OAuth callback always redirects to `/`; "Sign in to save this analysis" then makes people search the profile again. **Ruling (Shaan, 2026-12-01): return to the page sign-in started from**, same-site relative paths only.
 - **F-16, F-18 and E-2:** copy against PRODUCT_VISION's anti-patterns ("AI Synthesized", "GitHub Reputation Protocol"); "1 workflows"; the share-revalidate webhook counting redirects as success (from the v1.0.16 production findings).
+
+**Delivered (13 tasks, inline, each test-first; ledger in the gitignored `.superpowers/sdd/2026-12-01-v1.0.19-correctness-accessibility/`):**
+- **Scoring:** cadence over three 30-day periods, unread history assumed met only for periods the account existed for; report cache schema v4. Live effect seen locally: Shaan-alpha's Consistency 3 → 7 on 2026-12-01, which lifts him from Senior (78) back to Staff (82).
+- **Tier position in points:** one module (`frontend/src/lib/tier.ts`) words the tier bar, chip and share card; the bar is a seven-rung ladder with a named progressbar; the narrator's payload carries `pts_to_next_tier`/`next_tier`, and a prompt version keys the narrative cache.
+- **Sign-in returns to its page (F-20):** a `next` path, same-site relative only, in a 10-minute HttpOnly cookie, validated at login and again at the callback.
+- **History:** a pager past 20 analyses; a signed-out `/me` explains itself.
+- **Accessibility:** axe reports nothing on `/`, `/u/octocat`, its card, `/me`, `/privacy` and `/terms` at 1440/390 on the local stack; a hit-area probe (`.audit/hit_areas.py`) went from 73 controls under 44 px to none outside the dev overlay; reduced motion stops decorative animation (checked with the setting emulated).
+- **Smaller:** report titles, the card heading, Safari-safe Copy PNG (and no more copying an error body as a PNG), "1 workflow", the webhook's 2xx rule, two lines of copy.
+- **Found by the production-build sweep:** the narrator's pulsing status text dipped below AA contrast (the pulse is gone; spinners stay), and the share-card page shifted by 0.11 on phones because it borrowed the report's skeleton (pre-existing in production; it now has its own, and measures 0).
+
+**Exit criteria:**
+- [x] Every change test-first; backend 956 passed against a real Postgres (0 skipped); frontend 184 tests, tsc, ESLint.
+- [x] Production build and a Chrome sweep of the built app at 1440/1024/768/390/360: axe clean, no overflow, no unexpected console output, no hit area under 44 px, CLS 0 on the card page (was 0.11).
+- [x] Fresh-context whole-branch review (Opus): "With fixes", no Critical. Fixed test-first: a sign-in retry returning to the `?auth=failed` notice, the score ring ignoring reduced motion, and two Minors re-graded Important by effect: an 18-digit `?page=` crashing `/me` (Postgres int64 overflow; page now capped at 10,000), and report link previews inheriting the site's `og:url` "/". The other Minors are in the progress log.
+- [ ] PR checks green and merged; prod smoke: `/health` 1.0.19, a live report's tier caption, a narrator payload without "sub-rank", the share card, no runtime errors.
+- [ ] F-09 (the dead share link): Shaan's PostHog lookup recorded.
+- [ ] `CHANGELOG.md` `[1.0.19]`; tag `v1.0.19`; GitHub Release published by `release.yml`.
 
 ---
 

@@ -30,7 +30,8 @@ NAMESPACE_RATE_LIMIT = "rate_limit"
 # contract, narrative/lock/budget/rate_limit are scalars or opaque text.
 # v2 (v1.0.14): scoring corrections changed reports — retire every cached v1.
 # v3 (v1.0.15): commit activity now spans every public repository.
-REPORT_SCHEMA_VERSION = 3
+# v4 (v1.0.19): Consistency's cadence moved to rolling 30-day windows.
+REPORT_SCHEMA_VERSION = 4
 
 # --- TTLs (seconds) ---
 

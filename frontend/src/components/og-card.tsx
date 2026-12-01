@@ -1,5 +1,6 @@
 import type { Report } from "@/types";
 import { siteHost } from "@/lib/site";
+import { pointsToNextCaption } from "@/lib/tier";
 import {
   OG_BG_DARK,
   OG_BG_DARK_TOP,
@@ -115,13 +116,8 @@ export function OgCard({ report, avatarUrl, creator = false }: Props) {
             {report.tier.name}
           </div>
           <div style={{ display: "flex", fontSize: 24, color: OG_FG_MUTED, marginTop: 12 }}>
-            {`${report.tier.sub_rank}/100 within tier`}
+            {pointsToNextCaption(report.tier)}
           </div>
-          {report.tier.next_tier && report.tier.pts_to_next != null ? (
-            <div style={{ display: "flex", fontSize: 20, color: "#666", marginTop: 24 }}>
-              {`next: ${report.tier.next_tier} · ${report.tier.pts_to_next} pts`}
-            </div>
-          ) : null}
         </div>
 
         <div

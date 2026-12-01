@@ -25,7 +25,7 @@ interface BadgeRowProps {
 export function BadgeRow({ badges }: BadgeRowProps) {
   if (badges.length === 0) return null;
   return (
-    <section aria-label="Earned badges" className="flex flex-wrap gap-2">
+    <section aria-label="Earned badges" className="flex flex-wrap gap-x-2 gap-y-6">
       {badges.map((b) => (
         <Popover.Root key={b.slug}>
           <Popover.Trigger
@@ -36,7 +36,7 @@ export function BadgeRow({ badges }: BadgeRowProps) {
             render={
               <Badge
                 variant="outline"
-                className="cursor-pointer border-accent/30 bg-accent/10 px-3 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="relative tap-target overflow-visible cursor-pointer border-accent/30 bg-accent/10 px-3 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 aria-label={`${b.name}: tap to read evidence`}
               >
                 {b.name}

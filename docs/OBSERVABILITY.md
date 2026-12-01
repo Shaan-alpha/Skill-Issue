@@ -138,8 +138,8 @@ Backend → frontend webhook for busting `/share/[slug]` cache tags after a shar
 | Event | Level | Sentry | Fired when |
 | --- | --- | --- | --- |
 | `share.revalidate_skipped` | warn | breadcrumb | `FRONTEND_BASE_URL` or `REVALIDATE_SECRET` unset — fallback is the 3600s `cacheLife` |
-| `share.revalidate_succeeded` | info | breadcrumb | Any status below 400 within the 5s timeout, **3xx included**: a redirecting `FRONTEND_BASE_URL` logs success though nothing reached the frontend (see DEPLOY). Requiring 2xx is open in PLAN |
-| `share.revalidate_failed` | warn | breadcrumb | Status 400 or above (4xx or 5xx), network error, or timeout. Includes a status/body excerpt for HTTP failures |
+| `share.revalidate_succeeded` | info | breadcrumb | A 2xx within the 5s timeout (since v1.0.19; it used to accept any status below 400, so a redirecting `FRONTEND_BASE_URL` logged success though nothing reached the frontend) |
+| `share.revalidate_failed` | warn | breadcrumb | Any status other than 2xx (a 3xx redirect included), network error, or timeout. Includes a status/body excerpt for HTTP failures |
 
 ### Rate-limit taxonomy (v0.9.2, extended v1.0.4)
 

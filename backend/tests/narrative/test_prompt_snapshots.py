@@ -38,7 +38,7 @@ def test_roast_prompt_stable_snapshot() -> None:
     dumped = json.dumps(msgs, sort_keys=True, indent=2)
     digest = hashlib.sha256(dumped.encode()).hexdigest()
 
-    assert digest == "9f7d938b3eb7360a06c6f76b7642683158834707a2e4f488a58c5d35db08b86a"
+    assert digest == "022f0b041be0aebc0d75ceca643955eda1665aa26f3e090c459c31d852da4ba3"
 
 
 def test_mentor_prompt_stable_snapshot() -> None:
@@ -46,4 +46,4 @@ def test_mentor_prompt_stable_snapshot() -> None:
     dumped = json.dumps(msgs, sort_keys=True, indent=2)
     digest = hashlib.sha256(dumped.encode()).hexdigest()
 
-    assert digest == "a84470dca2b67364127359ac9e2420d186dc240b94e763a276ca3f07ff6ed981"
+    assert digest == "527cfb77faa993be76c7c52602c97533f6285fde12bdf6113371c87c41f53990"

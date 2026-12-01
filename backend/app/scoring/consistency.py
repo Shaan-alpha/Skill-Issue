@@ -6,6 +6,11 @@ from app.scoring.base import make_result
 
 MAX_POINTS = 10
 ONE_YEAR = timedelta(days=365)
+# Cadence is judged over three back-to-back periods of this length, counted
+# back from now: no calendar edge, so a daily committer never loses the points
+# on the 1st of a month (v1.0.19; the rule was "each of the last 3 calendar
+# months", which included the month that had just begun).
+CADENCE_WINDOW = timedelta(days=30)
 # A gap this long is a dry spell. A stretch shorter than this can't contain
 # one, so it is never judged on its own.
 DRY_SPELL_DAYS = 60
@@ -61,6 +66,33 @@ def _dry_spell_evidence(
     )
 
 
+def _cadence_met(
+    dates: list[datetime],
+    now: datetime,
+    complete_since: datetime | None,
+    account_created_at: datetime,
+) -> bool:
+    """A commit day in each of the three CADENCE_WINDOW periods before now.
+
+    Periods are half-open, (start, end]. Where a commit page came back full,
+    commits before `complete_since` went unread, so a period with no commit
+    read that reaches back past that date is unknown and counts as met, as
+    the dry-spell rule treats unread history. Never for a period the account
+    didn't exist for the whole of: that one needs a commit that was read.
+    """
+    created = _aware(account_created_at)
+    cut = _aware(complete_since) if complete_since is not None else None
+    for i in range(3):
+        end = now - i * CADENCE_WINDOW
+        start = end - CADENCE_WINDOW
+        if any(start < d <= end for d in dates):
+            continue
+        if cut is not None and cut > start and created <= start:
+            continue
+        return False
+    return True
+
+
 def _fallback_note(profile: Profile) -> str:
     """Where the commit days came from when GitHub's contribution data didn't
     answer: the commit sample of the most recently pushed own repositories."""
@@ -98,22 +130,12 @@ def score(profile: Profile) -> ScoreResult:
     if not dates:
         return make_result(points=0, max_points=MAX_POINTS, evidence=evidence)
 
-    # 1. At least one commit in each of last 3 calendar months -> 4 pts
-    last_3_months: list[tuple[int, int]] = []
-    for i in range(3):
-        m = now.month - i
-        y = now.year
-        while m <= 0:
-            m += 12
-            y -= 1
-        last_3_months.append((y, m))
-
-    hit_months = {(d.year, d.month) for d in dates} & set(last_3_months)
-    if len(hit_months) >= 3:
+    # 1. A commit in each of the last three 30-day periods -> 4 pts
+    if _cadence_met(dates, now, profile.commit_history_complete_since, profile.account_created_at):
         evidence.append(
             Evidence(
                 signal="active_cadence",
-                detail="Committed in each of the last 3 months",
+                detail="Committed in each of the last three 30-day periods",
                 weight=4,
             )
         )

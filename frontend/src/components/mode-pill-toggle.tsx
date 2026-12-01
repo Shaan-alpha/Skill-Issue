@@ -38,7 +38,7 @@ export function ModePillToggle({
         aria-checked={mode === "roast"}
         onClick={() => { trackModeToggled({ from: mode, to: "roast" }); onModeChange("roast"); }}
         className={cn(
-          "relative flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium transition-colors z-10 sm:flex-none sm:min-w-[7.5rem]",
+          "relative tap-target flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium transition-colors z-10 sm:flex-none sm:min-w-[7.5rem]",
           mode === "roast"
             ? "text-white"
             : "text-muted-foreground hover:text-white"
@@ -62,7 +62,7 @@ export function ModePillToggle({
         aria-checked={mode === "mentor"}
         onClick={() => { trackModeToggled({ from: mode, to: "mentor" }); onModeChange("mentor"); }}
         className={cn(
-          "relative flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium transition-colors z-10 sm:flex-none sm:min-w-[7.5rem]",
+          "relative tap-target flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium transition-colors z-10 sm:flex-none sm:min-w-[7.5rem]",
           mode === "mentor"
             ? "text-white"
             : "text-muted-foreground hover:text-white"

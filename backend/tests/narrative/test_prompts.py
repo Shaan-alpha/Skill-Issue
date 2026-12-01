@@ -96,3 +96,51 @@ def test_both_prompts_forbid_markdown() -> None:
         system = build_messages(mode, _report())[0]["content"].lower()
         assert "no markdown" in system
         assert "asterisk" in system
+
+
+# --- v1.0.19: the narrator gets the points to the next tier, not the sub-rank.
+# Handed a field called sub_rank, the model wrote "sub-rank 27" into prose.
+def _principal_report() -> Report:
+    report = _report()
+    report.tier = TierInfo(name="Principal Engineer", sub_rank=0, band=(90, 100))
+    report.total = 90
+    return report
+
+
+def test_payload_carries_points_to_the_next_tier() -> None:
+    payload = json.loads(build_messages("roast", _report())[-1]["content"])
+    assert payload["pts_to_next_tier"] == 5
+    assert payload["next_tier"] == "Senior Engineer"
+    assert "sub_rank" not in payload
+
+
+def test_payload_at_principal_has_no_next_tier() -> None:
+    payload = json.loads(build_messages("mentor", _principal_report())[-1]["content"])
+    assert payload["pts_to_next_tier"] is None
+    assert payload["next_tier"] is None
+
+
+def test_few_shot_payloads_teach_the_live_payload_shape() -> None:
+    # The examples show the model what a payload looks like; one carrying a
+    # field the live payload lacks (or the reverse) teaches it the wrong shape.
+    live_keys = set(json.loads(build_messages("roast", _report())[-1]["content"]))
+    shots = [m for m in [*ROAST_FEW_SHOT, *MENTOR_FEW_SHOT] if m["role"] == "user"]
+    assert shots
+    for shot in shots:
+        assert set(json.loads(shot["content"])) == live_keys
+
+
+def test_few_shot_points_to_the_next_tier_match_their_totals() -> None:
+    expected = {
+        "example-student": (9, "Entry-Level Engineer"),
+        "example-senior": (3, "Staff Engineer"),
+        "example-entry": (10, "Professional Developer"),
+        "example-pro": (5, "Senior Engineer"),
+    }
+    seen = {}
+    for shot in [*ROAST_FEW_SHOT, *MENTOR_FEW_SHOT]:
+        if shot["role"] != "user":
+            continue
+        p = json.loads(shot["content"])
+        seen[p["username"]] = (p["pts_to_next_tier"], p["next_tier"])
+    assert seen == expected

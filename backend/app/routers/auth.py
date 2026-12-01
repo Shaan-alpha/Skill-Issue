@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from typing import Annotated
+from urllib.parse import quote, unquote
 
 from fastapi import APIRouter, Cookie, Query, status
 from fastapi.responses import RedirectResponse, Response
@@ -18,18 +19,45 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 _OAUTH_STATE_COOKIE = "si_oauth_state"
 _OAUTH_STATE_TTL_SECONDS = 600  # 10 min
+# Where sign-in started (v1.0.19): the callback returns there instead of "/".
+_OAUTH_NEXT_COOKIE = "si_oauth_next"
+_NEXT_MAX_CHARS = 512
 
 logger = logging.getLogger(__name__)
+
+
+def _safe_next(raw: str | None) -> str | None:
+    """`raw` if it is a path on this site to send someone back to, else None.
+
+    Only a same-site relative path qualifies, so the redirect can never leave
+    the site: it starts with one "/" (a second makes it protocol-relative),
+    holds no backslash (browsers read "/\\" as "//"), no control character
+    (browsers drop tabs and newlines, which can turn "/	/x" into "//x"),
+    and no ":" in its first segment; and it isn't an /auth/ route, which would
+    loop. Both ends check it: the cookie is the visitor's to edit.
+    """
+    if not raw or len(raw) > _NEXT_MAX_CHARS:
+        return None
+    if not raw.startswith("/") or raw.startswith("//"):
+        return None
+    if "\\" in raw or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in raw):
+        return None
+    if ":" in raw[1:].split("/", 1)[0] or raw.startswith("/auth/"):
+        return None
+    return raw
 
 
 def _back_to_site(outcome: str) -> RedirectResponse:
     resp = RedirectResponse(f"/?auth={outcome}", status_code=302)
     resp.delete_cookie(_OAUTH_STATE_COOKIE, path="/")
+    resp.delete_cookie(_OAUTH_NEXT_COOKIE, path="/", domain=settings.cookie_domain)
     return resp
 
 
 @router.get("/login")
-async def login() -> RedirectResponse:
+async def login(
+    next_path: Annotated[str | None, Query(alias="next")] = None,
+) -> RedirectResponse:
     state = generate_state_token()
     redirect = RedirectResponse(build_authorize_url(state), status_code=302)
     redirect.set_cookie(
@@ -46,6 +74,23 @@ async def login() -> RedirectResponse:
         # TTL anyway, so the narrower scope buys very little.
         path="/",
     )
+    target = _safe_next(next_path)
+    if target:
+        # Encoded: paths carry "?", "&" and "=". Same lifetime and scope as
+        # the state cookie it travels with.
+        redirect.set_cookie(
+            key=_OAUTH_NEXT_COOKIE,
+            value=quote(target, safe=""),
+            max_age=_OAUTH_STATE_TTL_SECONDS,
+            httponly=True,
+            secure=settings.cookie_secure,
+            samesite="lax",
+            domain=settings.cookie_domain,
+            path="/",
+        )
+    else:
+        # No place to return to: drop one left by an abandoned sign-in.
+        redirect.delete_cookie(_OAUTH_NEXT_COOKIE, path="/", domain=settings.cookie_domain)
     return redirect
 
 
@@ -56,6 +101,7 @@ async def callback(
     state: str | None = Query(default=None),
     error: str | None = Query(default=None),
     si_oauth_state: Annotated[str | None, Cookie()] = None,
+    si_oauth_next: Annotated[str | None, Cookie()] = None,
 ) -> RedirectResponse:
     # User cancelled the OAuth flow.
     if error == "access_denied":
@@ -98,7 +144,8 @@ async def callback(
         ttl_days=cfg.session_ttl_days,
     )
 
-    resp = RedirectResponse("/", status_code=302)
+    target = _safe_next(unquote(si_oauth_next)) if si_oauth_next else None
+    resp = RedirectResponse(target or "/", status_code=302)
     resp.set_cookie(
         key=cfg.session_cookie_name,
         value=sid,
@@ -110,6 +157,7 @@ async def callback(
         path="/",
     )
     resp.delete_cookie(_OAUTH_STATE_COOKIE, path="/")
+    resp.delete_cookie(_OAUTH_NEXT_COOKIE, path="/", domain=cfg.cookie_domain)
     return resp
 
 

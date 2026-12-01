@@ -68,7 +68,7 @@ In Vercel → **Settings** → **Environment Variables**, add (Production + Prev
 | `UPSTASH_REDIS_REST_URL` | from step 2 (Upstash) | ✅ |
 | `UPSTASH_REDIS_REST_TOKEN` | from step 2 (Upstash) | ✅ |
 | `CRON_SECRET` | 32+ byte random hex string. Vercel Cron injects `Authorization: Bearer ${CRON_SECRET}` on every fire; the backend's `require_cron_auth` constant-time-compares it. Unset = the cron route (`GET /cron/refresh-saved-analyses`) returns 503. Generate: `python -c "import secrets; print(secrets.token_hex(32))"`. (v0.8.1+) | ✅ |
-| `FRONTEND_BASE_URL` | The canonical production origin, `https://skillissue.tech` (no trailing slash). **Backend env only.** Where the share-revalidate webhook POSTs to. Never a host that redirects: in Vercel → Domains, `skill-issue-tau.vercel.app` redirects to the apex with a 308 and `www.skillissue.tech` with a 307 (team-scoped `*.vercel.app` URLs answer 302 to Vercel's login). The webhook doesn't follow redirects and counts any status below 400 as success, so with a redirecting host nothing reaches the frontend while the backend logs `share.revalidate_succeeded` (found and fixed in config 2026-10-14). Check after any domain change: share and revoke a throwaway report (revoking retires that slug for good) and look for `POST /api/revalidate` 204 in the request log (401 = `REVALIDATE_SECRET` mismatch). Unset = webhook is a logged no-op; the 3600s `cacheLife` fallback absorbs revocations. (v0.8.6+) | — |
+| `FRONTEND_BASE_URL` | The canonical production origin, `https://skillissue.tech` (no trailing slash). **Backend env only.** Where the share-revalidate webhook POSTs to. Never a host that redirects: in Vercel → Domains, `skill-issue-tau.vercel.app` redirects to the apex with a 308 and `www.skillissue.tech` with a 307 (team-scoped `*.vercel.app` URLs answer 302 to Vercel's login). The webhook doesn't follow redirects, so with a redirecting host nothing reaches the frontend (found and fixed in config 2026-10-14). Since v1.0.19 only a 2xx counts as success, so a redirect now logs `share.revalidate_failed` with its status instead of `share.revalidate_succeeded`. Check after any domain change: share and revoke a throwaway report (revoking retires that slug for good) and look for `POST /api/revalidate` 204 in the request log (401 = `REVALIDATE_SECRET` mismatch). Unset = webhook is a logged no-op; the 3600s `cacheLife` fallback absorbs revocations. (v0.8.6+) | — |
 | `REVALIDATE_SECRET` | 32+ byte random hex string. **Both `frontend` and `backend` services**, same value byte-for-byte. Authenticates the backend → frontend webhook that busts `/share/[slug]` cache tags on every share toggle. Unset = webhook disabled; revocations only revalidate at the 3600s fallback. Generate: `python -c "import secrets; print(secrets.token_hex(32))"`. (v0.8.6+) | ✅ |
 | `GH_INGEST_CONCURRENCY` | Max live GitHub requests one analysis may have in flight, enforced by `GitHubClient` for ingestion and depth enrichment alike (v1.0.14; ingestion only before). Default `8`. Backend env only. Raise if Layer A cache hit-rate is high and you want lower analysis latency; lower if you're hitting GitHub secondary rate-limit 403s. (v0.9.0+) | — |
 | `INTERNAL_PROXY_SECRET` | 32+ byte random hex string. **Both `frontend` and `backend` services**, same value byte-for-byte. Lets the backend trust the real client IP the Next.js RSC forwards (`X-Client-IP`) for proxied anonymous `/analyze`. Unset = anonymous `/analyze` is **not** IP-limited (real visitors are never throttled by mistake); narrative + signed-in limits stay active. Generate: `python -c "import secrets; print(secrets.token_hex(32))"`. (v0.9.2+) | — |
@@ -111,7 +111,7 @@ After the first migration: every subsequent push that includes a new migration r
 ```bash
 # Health — should report db=up and cache=up after Upstash is provisioned
 curl https://<your-vercel-host>/_/backend/health
-# -> {"status":"ok","version":"1.0.18","db":"up","cache":"up"}
+# -> {"status":"ok","version":"1.0.19","db":"up","cache":"up"}
 
 # Anonymous analyze
 curl https://<your-vercel-host>/_/backend/analyze/octocat
@@ -149,7 +149,7 @@ time curl -s -o /dev/null https://<your-vercel-host>/_/backend/analyze/octocat
 
 Cold call: ~5-8s. Warm call (cached): ≤200ms p95 target. If the warm call isn't fast, check `/health` for `cache: "up"` and verify the env vars survived the deploy.
 
-## Known limits as of v1.0.18
+## Known limits as of v1.0.19
 
 - **Sentry source-map upload not wired.** Frontend stack traces in Sentry show minified function names — runtime capture still works, only symbolication is degraded. Re-add the `withSentryConfig` wrapper once `SENTRY_AUTH_TOKEN` / `SENTRY_ORG` / `SENTRY_PROJECT` are provisioned.
 - **Sentry alert rules not wired.** The integration ships without thresholds; needs ~1 week of baseline data first.

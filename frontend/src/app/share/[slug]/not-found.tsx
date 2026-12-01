@@ -7,7 +7,7 @@ export default function NotFound() {
       <p className="text-sm text-muted-foreground mb-6">
         It may have been revoked, or it never existed.
       </p>
-      <Link href="/" className="rounded-full bg-foreground text-background px-5 py-2 text-sm font-medium">
+      <Link href="/" className="inline-flex min-h-11 items-center rounded-full bg-foreground text-background px-5 text-sm font-medium">
         Home
       </Link>
     </main>

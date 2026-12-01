@@ -42,10 +42,10 @@ function SharedSkeleton() {
 
 export default function SharePage({ params }: { params: Promise<{ slug: string }> }) {
   return (
-    <main className="container mx-auto max-w-6xl pt-24 pb-20 px-4 sm:px-6">
+    <div className="container mx-auto max-w-6xl pt-24 pb-20 px-4 sm:px-6">
       <Suspense fallback={<SharedSkeleton />}>
         <SharedContent params={params} />
       </Suspense>
-    </main>
+    </div>
   );
 }

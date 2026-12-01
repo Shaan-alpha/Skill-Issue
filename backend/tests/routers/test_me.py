@@ -85,3 +85,24 @@ async def test_me_analyses_paginated(db, monkeypatch):
     body = r.json()
     assert body["total"] == 3
     assert body["analyses"][0]["target_login"] == "c"
+
+
+async def test_me_analyses_rejects_a_page_past_the_ceiling(db, monkeypatch):
+    # An 18-digit page pushed the query's offset past Postgres's int64 range
+    # (DataError, a 500); the frontend's /me showed its error page.
+    sid = await _setup_signed_in(db, monkeypatch)
+    from app.db.session import get_db
+
+    async def _o():
+        yield db
+
+    app.dependency_overrides[get_db] = _o
+    async with await _client() as ac:
+        ac.cookies.set("si_session", sid)
+        huge = await ac.get("/me/analyses?page=999999999999999999")
+        ceiling = await ac.get("/me/analyses?page=10000")
+    app.dependency_overrides.clear()
+
+    assert huge.status_code == 422
+    assert ceiling.status_code == 200
+    assert ceiling.json()["analyses"] == []

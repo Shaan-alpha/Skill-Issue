@@ -4,7 +4,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.models import Profile
+from app.scoring import consistency as consistency_module
 from app.scoring.consistency import MAX_POINTS, score
+from tests.clock import frozen_at
 
 
 def _load(name: str) -> Profile:
@@ -305,3 +307,67 @@ def test_the_fallback_note_says_which_repositories_were_counted(
     details = {e.signal: e.detail for e in score(profile).evidence}
 
     assert details["commit_activity_scope"] == note
+
+
+# --- v1.0.19: cadence over rolling 30-day windows ---------------------------
+# The calendar rule ("each of the last 3 months") counted the current month,
+# so on the 1st a daily committer lost the 4 points until their next commit.
+NOW = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+
+
+def _profile_with(dates, complete_since=None) -> Profile:
+    profile = _load("profile_senior.json")
+    profile.account_created_at = NOW - timedelta(days=5 * 365)
+    profile.commit_dates = dates
+    profile.commit_history_complete_since = complete_since
+    return profile
+
+
+def test_a_daily_committer_keeps_the_cadence_points_on_the_first_of_a_month(monkeypatch) -> None:
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+    result = score(_profile_with([NOW - timedelta(days=d) for d in range(1, 365)]))
+    assert "active_cadence" in {e.signal for e in result.evidence}
+    assert result.points == 10
+
+
+def test_a_month_long_hole_in_the_middle_window_loses_the_cadence_points(monkeypatch) -> None:
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+    days = [d for d in range(1, 365) if not 30 <= d <= 60]
+    result = score(_profile_with([NOW - timedelta(days=d) for d in days]))
+    assert "active_cadence" not in {e.signal for e in result.evidence}
+    assert result.points == 6  # a 31-day gap is under 60, and the volume holds
+
+
+def test_an_empty_third_period_loses_the_cadence_points(monkeypatch) -> None:
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+    days = [d for d in range(1, 365) if not 60 <= d <= 90]
+    assert "active_cadence" not in _signals(_profile_with([NOW - timedelta(days=d) for d in days]))
+
+
+def test_a_commit_exactly_thirty_days_back_counts_for_the_second_window(monkeypatch) -> None:
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+    dates = [NOW - timedelta(days=1), NOW - timedelta(days=30), NOW - timedelta(days=75)]
+    assert "active_cadence" in _signals(_profile_with(dates))
+
+
+def test_windows_before_an_unread_history_count_as_met(monkeypatch) -> None:
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+    recent = [NOW - timedelta(days=d) for d in range(0, 20)]
+    assert "active_cadence" in _signals(_profile_with(recent, NOW - timedelta(days=20)))
+    assert "active_cadence" not in _signals(_profile_with(recent))
+
+
+def test_a_period_before_the_account_existed_is_never_assumed_met(monkeypatch) -> None:
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+    recent = [NOW - timedelta(days=d) for d in range(0, 20)]
+    profile = _profile_with(recent, NOW - timedelta(days=20))
+    profile.account_created_at = NOW - timedelta(days=40)
+    assert "active_cadence" not in _signals(profile)
+
+
+def test_the_cadence_evidence_names_the_thirty_day_periods(monkeypatch) -> None:
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+    result = score(_profile_with([NOW - timedelta(days=d) for d in range(1, 365)]))
+    row = next(e for e in result.evidence if e.signal == "active_cadence")
+    assert row.detail == "Committed in each of the last three 30-day periods"
+    assert row.weight == 4

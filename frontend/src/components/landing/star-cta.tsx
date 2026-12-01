@@ -23,7 +23,7 @@ export function StarCta() {
           href="https://github.com/Shaan-alpha/Skill-Issue"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-medium text-black transition-all hover:scale-105 hover:bg-white/90 active:scale-95"
+          className="inline-flex items-center gap-2 min-h-11 rounded-full bg-white px-5 text-sm font-medium text-black transition-all hover:scale-105 hover:bg-white/90 active:scale-95"
         >
           <Star className="h-4 w-4" aria-hidden="true" />
           Star on GitHub

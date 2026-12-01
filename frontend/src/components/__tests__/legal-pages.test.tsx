@@ -32,6 +32,16 @@ describe("legal pages", () => {
     expect(screen.getByText(/laws of India/i)).toBeInTheDocument();
   });
 
+  // axe flagged both pages: no main landmark, so screen-reader users had no
+  // way to skip straight to the policy text.
+  it("each legal page is one main landmark", () => {
+    const { unmount } = render(<PrivacyPage />);
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+    unmount();
+    render(<TermsPage />);
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+  });
+
   it("footer links to privacy and terms", () => {
     render(<SiteFooter />);
     expect(screen.getByRole("link", { name: /privacy/i })).toHaveAttribute("href", "/privacy");

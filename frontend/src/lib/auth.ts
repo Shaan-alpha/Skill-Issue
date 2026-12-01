@@ -77,8 +77,19 @@ export async function signOut(): Promise<void> {
   invalidate();
 }
 
+// Sign-in returns to the page it started from: the backend keeps `next` only
+// if it is a path on this site, and the callback redirects there.
 export function signIn(): void {
   if (typeof window !== "undefined") {
-    window.location.href = backendUrl("/auth/login");
+    // `auth` is the previous attempt's outcome notice (?auth=failed): coming
+    // back to it after a successful sign-in would show the failure again.
+    const params = new URLSearchParams(window.location.search);
+    params.delete("auth");
+    const query = params.toString();
+    const here = window.location.pathname + (query ? `?${query}` : "");
+    // A full document navigation is the point: /auth/login is the backend's
+    // OAuth route, not a Next.js page, so router.push() can't reach it.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = `${backendUrl("/auth/login")}?next=${encodeURIComponent(here)}`;
   }
 }

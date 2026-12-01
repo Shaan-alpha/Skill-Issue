@@ -31,7 +31,7 @@ export default function GlobalError({
             rate-limited or our backend is having a moment.
           </p>
           {error.digest ? (
-            <p className="pt-2 text-xs uppercase tracking-widest text-muted-foreground/60">
+            <p className="pt-2 text-xs uppercase tracking-widest text-muted-foreground">
               Ref: {error.digest}
             </p>
           ) : null}
@@ -40,14 +40,14 @@ export default function GlobalError({
           <button
             type="button"
             onClick={reset}
-            className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-white/90"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-white/90"
           >
             <RotateCw className="h-4 w-4" aria-hidden="true" />
             Try again
           </button>
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium transition-colors hover:bg-white/10"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium transition-colors hover:bg-white/10"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to landing

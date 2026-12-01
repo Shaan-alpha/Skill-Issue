@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from app.cache.keys import NAMESPACE_NARRATIVE, TTL_NARRATIVE_SECONDS
 from app.models import Report
+from app.narrative.prompts import PROMPT_VERSION
 
 if TYPE_CHECKING:
     from app.cache.client import RedisCache
@@ -34,7 +35,7 @@ class NarrativeCache:
 
     @staticmethod
     def key(username: str, scores_hash: str, mode: str) -> str:
-        return f"{username}:{scores_hash}:{mode}"
+        return f"p{PROMPT_VERSION}:{username}:{scores_hash}:{mode}"
 
     @staticmethod
     def scores_hash(report: Report) -> str:

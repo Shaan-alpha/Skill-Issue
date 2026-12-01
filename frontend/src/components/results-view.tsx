@@ -1,7 +1,7 @@
 "use client";
 
 import { Collapsible } from "@base-ui/react/collapsible";
-import { m } from "framer-motion";
+import { m, useReducedMotionConfig } from "framer-motion";
 import { useEffect, useRef } from "react";
 import {
   ArrowLeft,
@@ -20,7 +20,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress, ProgressLabel } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { SearchBar } from "@/components/search-bar";
-import { Report, ScoreResult, TierInfo } from "@/types";
+import { Report, ScoreResult } from "@/types";
+import { pointsToNextChip } from "@/lib/tier";
 import { PositionBar } from "@/components/position-bar";
 import { BadgeRow } from "@/components/badge-row";
 import { SaveShareControls } from "@/components/save-share-controls";
@@ -43,12 +44,12 @@ const NarrativeCard = dynamic(
           <div>
             <h2 className="text-lg font-bold tracking-tight text-white flex items-center gap-2">
               <span>Executive Overview</span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-accent/20 text-accent font-mono font-normal">
+              <span aria-hidden="true" className="text-xs px-2 py-0.5 rounded-full bg-accent/20 text-accent font-mono font-normal">
                 AI
               </span>
             </h2>
             <p className="text-xs text-muted-foreground">
-              Real-time synthesized breakdown of your engineering footprint.
+              Written by the AI narrator from the evidence below. It never changes the score.
             </p>
           </div>
           <div className="h-8 w-40 rounded-full bg-white/5" aria-hidden="true" />
@@ -64,18 +65,6 @@ const NarrativeCard = dynamic(
   },
 );
 
-
-function tierChipLabel(tier: TierInfo): string {
-  // Sub-rank is the % position inside the current band. "0/100" reads as
-  // "you scored zero" rather than "you just crossed the threshold"; "100/100"
-  // is the inverse problem. Give both endpoints meaningful labels.
-  const short = tier.name.replace(/ (Engineer|Developer|Builder)$/, "");
-  if (tier.sub_rank === 0 && tier.prev_tier === null) return "Starting the ladder";
-  if (tier.sub_rank === 0) return `Just promoted to ${short}`;
-  if (tier.sub_rank === 100 && tier.next_tier === null) return "Top of the ladder";
-  if (tier.sub_rank === 100) return `Edge of ${short} — promotion soon`;
-  return `${tier.sub_rank}% into tier`;
-}
 
 interface ScoreCardProps {
   title: string;
@@ -140,7 +129,7 @@ function ScoreItem({ title, result, icon, description, delay }: ScoreCardProps) 
       <Card className="glass glass-hover h-full border-none shadow-none">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-            {title}
+            <h3>{title}</h3>
           </CardTitle>
           <div className="h-4 w-4 text-accent" aria-hidden="true">{icon}</div>
         </CardHeader>
@@ -187,6 +176,10 @@ export function ResultsView({
   // keying on the report identity reports once per analysis — a genuinely new
   // report (different user or a refreshed run) still fires.
   const reportedRef = useRef<string | null>(null);
+  // Framer's reducedMotion="user" skips transforms and layout, not the
+  // ring's strokeDashoffset sweep: with reduced motion the ring starts at the
+  // score instead of sweeping to it.
+  const reduceMotion = useReducedMotionConfig();
   useEffect(() => {
     if (!report) return;
     const reportKey = `${report.username}:${report.generated_at}`;
@@ -248,7 +241,7 @@ export function ResultsView({
         <header className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
-            className="group flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="group relative tap-target flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" aria-hidden="true" />
             Back to search
@@ -270,7 +263,7 @@ export function ResultsView({
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Open ${report.username}'s GitHub profile`}
-              className="glass glass-hover rounded-full p-2"
+              className="glass glass-hover relative tap-target rounded-full p-2"
             >
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </Link>
@@ -328,7 +321,7 @@ export function ResultsView({
                   stroke="currentColor"
                   strokeWidth="4"
                   strokeDasharray={552.92}
-                  initial={{ strokeDashoffset: 552.92 }}
+                  initial={reduceMotion ? false : { strokeDashoffset: 552.92 }}
                   animate={{ strokeDashoffset: 552.92 * (1 - report.total / 100) }}
                   transition={{ duration: 1.2, ease: "easeOut", delay: 0.1 }}
                   className="text-accent"
@@ -343,9 +336,9 @@ export function ResultsView({
               </h2>
               <div className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 font-mono text-xs uppercase tracking-widest text-accent">
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
-                {tierChipLabel(report.tier)}
+                {pointsToNextChip(report.tier)}
               </div>
-              <p className="break-all pt-1 text-xs text-muted-foreground/70">
+              <p className="break-all pt-1 text-xs text-muted-foreground">
                 ID · SKILL-ISSUE-{report.username.toUpperCase()}-01
               </p>
             </div>
@@ -422,7 +415,7 @@ export function ResultsView({
         </section>
 
         <footer className="space-y-2 pt-8 text-center text-xs uppercase tracking-widest text-muted-foreground sm:pt-12">
-          <p>Skill Issue — GitHub Reputation Protocol v{APP_VERSION}</p>
+          <p>Skill Issue v{APP_VERSION}</p>
         </footer>
       </main>
 

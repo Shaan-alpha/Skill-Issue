@@ -29,7 +29,7 @@ export function ShareAttribution({
       {cardHref ? (
         <a
           href={cardHref}
-          className="inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1 text-xs font-medium hover:bg-card/80 transition-colors"
+          className="relative tap-target inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1 text-xs font-medium hover:bg-card/80 transition-colors"
         >
           <ImageIcon className="size-3.5" aria-hidden="true" />
           Share card

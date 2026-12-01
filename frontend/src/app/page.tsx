@@ -11,13 +11,13 @@ import { APP_VERSION } from "@/lib/site";
 
 export default function Home() {
   return (
-    <>
+    <main>
       <section className="relative flex min-h-[calc(100vh-3.75rem)] flex-col items-center justify-start overflow-hidden px-4 pt-10 pb-12 sm:min-h-[calc(100vh-4rem)] sm:justify-center sm:px-6 sm:py-16 md:py-20">
         {/* Ambient blobs — smaller and lighter on mobile to keep paint cheap */}
-        <div className="absolute top-0 -left-4 w-48 h-48 sm:w-72 sm:h-72 bg-accent/20 rounded-full mix-blend-screen blur-[96px] sm:blur-[128px] animate-pulse" />
-        <div className="absolute bottom-0 -right-4 w-48 h-48 sm:w-72 sm:h-72 bg-blue-500/10 rounded-full mix-blend-screen blur-[96px] sm:blur-[128px] animate-pulse [animation-delay:700ms]" />
+        <div className="absolute top-0 -left-4 w-48 h-48 sm:w-72 sm:h-72 bg-accent/20 rounded-full mix-blend-screen blur-[96px] sm:blur-[128px] animate-pulse motion-reduce:animate-none" />
+        <div className="absolute bottom-0 -right-4 w-48 h-48 sm:w-72 sm:h-72 bg-blue-500/10 rounded-full mix-blend-screen blur-[96px] sm:blur-[128px] animate-pulse motion-reduce:animate-none [animation-delay:700ms]" />
 
-        <main className="relative z-10 flex w-full max-w-4xl flex-col items-center">
+        <div className="relative z-10 flex w-full max-w-4xl flex-col items-center">
           <m.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -71,7 +71,7 @@ export default function Home() {
               </div>
             </m.div>
           </m.div>
-        </main>
+        </div>
 
         <div className="absolute inset-0 -z-10 h-full w-full bg-[linear-gradient(to_right,#8080800a_1px,transparent_1px),linear-gradient(to_bottom,#8080800a_1px,transparent_1px)] bg-[size:2rem_2rem] sm:bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]" />
       </section>
@@ -82,6 +82,6 @@ export default function Home() {
       <Suspense fallback={null}>
         <AuthNotice />
       </Suspense>
-    </>
+    </main>
   );
 }
