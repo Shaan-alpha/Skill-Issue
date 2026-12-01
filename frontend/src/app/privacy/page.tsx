@@ -30,8 +30,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong className="text-foreground">Your README badge (if you turn it on).</strong> While
-            it is on, anyone can see your tier and score at your badge&rsquo;s address. Turn it off
-            from your report&rsquo;s Share menu; deleting that saved analysis turns it off too.
+            it is on, skillissue.tech/badge/&lt;your-login&gt;.svg shows anyone your tier and score,
+            and that you use Skill Issue. Turn it off from the Share menu on your own report, or by
+            deleting your saved analysis of your own profile; it can take about 15 minutes to stop
+            showing everywhere.
           </li>
           <li>
             <strong className="text-foreground">IP address.</strong> Used transiently to rate-limit
