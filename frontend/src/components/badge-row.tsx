@@ -24,8 +24,10 @@ interface BadgeRowProps {
 // list in .claude/skills/verify rather than being chased down.)
 export function BadgeRow({ badges }: BadgeRowProps) {
   if (badges.length === 0) return null;
+  // Each chip's 44 px tap area reaches 12 px past it. Rows 24 px apart met
+  // exactly and the lower chip took the boundary; 28 px leaves room.
   return (
-    <section aria-label="Earned badges" className="flex flex-wrap gap-x-2 gap-y-6">
+    <section aria-label="Earned badges" className="flex flex-wrap gap-x-2 gap-y-7">
       {badges.map((b) => (
         <Popover.Root key={b.slug}>
           <Popover.Trigger

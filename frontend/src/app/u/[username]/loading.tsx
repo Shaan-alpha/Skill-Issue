@@ -60,7 +60,7 @@ export default function Loading() {
         </section>
 
         {/* 4. BadgeRow */}
-        <div className="flex flex-wrap gap-x-2 gap-y-6">
+        <div className="flex flex-wrap gap-x-2 gap-y-7">
           {Array.from({ length: 3 }).map((_, i) => (
             <Skeleton key={i} className="h-6 w-24 rounded-full bg-white/5" />
           ))}
