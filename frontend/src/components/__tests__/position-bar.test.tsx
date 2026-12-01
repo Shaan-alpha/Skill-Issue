@@ -47,6 +47,17 @@ describe("PositionBar", () => {
     expect(labels).toEqual(["Hob", "Stu", "Entry", "Pro", "Senior", "Staff", "Principal"]);
   });
 
+  it("puts each tier's label under its own rung", () => {
+    // Below sm only the current label is shown; a hidden label gives up its
+    // grid cell, so without an explicit column the visible one slid under
+    // the first rung (seen in Chrome at 360 px).
+    renderBar(senior, 78);
+    const labels = screen.getAllByTestId("ladder-label");
+    labels.forEach((label, i) => {
+      expect(label).toHaveStyle({ gridColumnStart: String(i + 1) });
+    });
+  });
+
   it("describes the score and the next tier to assistive technology", () => {
     renderBar(senior, 78);
     const bar = screen.getByRole("progressbar");

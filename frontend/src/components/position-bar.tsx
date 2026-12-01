@@ -64,6 +64,9 @@ export function PositionBar({ tier, total }: PositionBarProps) {
             <span
               key={t.name}
               data-testid="ladder-label"
+              // Pinned to its rung's column: a hidden label gives up its cell,
+              // and auto-placement would slide the visible one under rung 1.
+              style={{ gridColumnStart: i + 1 }}
               className={`${align} whitespace-nowrap text-[11px] uppercase tracking-widest ${
                 current ? "text-foreground" : "hidden text-muted-foreground sm:block"
               }`}
