@@ -66,7 +66,7 @@
 | **v1.0.16** | Privacy patch — Sentry receives no cookies, tokens, secrets, IPs, OAuth values or bodies from errors or transactions; PostHog stores no IP; shadcn CLI removed | ✅ shipped |
 | **v1.0.17** | Dependency advisories — Next.js 16.4.3 (two critical remote-code-execution advisories), DOMPurify 3.4.17, certifi 2026.10.23; no score changes | ✅ shipped |
 | **v1.0.18** | Security patch — Next.js 16.4.6 (seven November advisories), opentelemetry-api 1.45.2, happy-dom 21, cross-spawn 7.1.2 | ✅ shipped |
-| **v1.0.19** | Correctness + accessibility sweep — Consistency month-boundary fix, tier position in points, sign-in returns to its page, report titles, Safari copy, history pagination, accessibility (2026-12-01 audit) | 🚧 in progress |
+| **v1.0.19** | Correctness + accessibility sweep — Consistency month-boundary fix, tier position in points, sign-in returns to its page, report titles, Safari copy, history pagination, accessibility (2026-12-01 audit) | ✅ shipped |
 | **v1.1.0** | Level-up plan + report header — the points you missed and how to earn them | 📋 proposed |
 | **v1.2.0** | Share everywhere + README badge | 📋 proposed |
 | **v1.3.0** | Progress — in-app score history, then the Progress Pulse email | 📋 proposed |
@@ -1213,9 +1213,9 @@ The narrative-mode CHECK constraint was a third drift in the same family — the
 - [x] Every change test-first; backend 956 passed against a real Postgres (0 skipped); frontend 184 tests, tsc, ESLint.
 - [x] Production build and a Chrome sweep of the built app at 1440/1024/768/390/360: axe clean, no overflow, no unexpected console output, no hit area under 44 px, CLS 0 on the card page (was 0.11).
 - [x] Fresh-context whole-branch review (Opus): "With fixes", no Critical. Fixed test-first: a sign-in retry returning to the `?auth=failed` notice, the score ring ignoring reduced motion, and two Minors re-graded Important by effect: an 18-digit `?page=` crashing `/me` (Postgres int64 overflow; page now capped at 10,000), and report link previews inheriting the site's `og:url` "/". The other Minors are in the progress log.
-- [ ] PR checks green and merged; prod smoke: `/health` 1.0.19, a live report's tier caption, a narrator payload without "sub-rank", the share card, no runtime errors.
-- [ ] F-09 (the dead share link): Shaan's PostHog lookup recorded.
-- [ ] `CHANGELOG.md` `[1.0.19]`; tag `v1.0.19`; GitHub Release published by `release.yml`.
+- [x] PR checks green and merged (#170 as `b2bdb84`). Prod smoke: `/health` 1.0.19 with the database and cache up; `/`, `/privacy`, `/u/octocat`, its card and `/me` answer 200; the report's `<title>`, `og:title` and `og:url` name the report; its tier line reads "11 pts to Entry-Level Engineer" with no "/100" sub-rank; `/_/backend/auth/login` keeps `next=/u/octocat` and refuses `//evil.example` and `/\evil.example`; a fresh narrator stream completes without "sub-rank"; Shaan-alpha is 82, Staff Engineer (Consistency 7), and his share card reads "8 pts to Principal Engineer"; no Vercel runtime errors.
+- [ ] F-09 (the dead share link): Shaan's PostHog lookup recorded. Still open at release; Shaan chose to tag without it, since it can't change this release's code.
+- [x] `CHANGELOG.md` `[1.0.19]`; tag `v1.0.19` on `b2bdb84`; GitHub Release published by `release.yml`. Shaan confirmed the phone ladder (only the current tier labelled below 640 px) at the tag checkpoint.
 
 ---
 
