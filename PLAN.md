@@ -1237,9 +1237,9 @@ The narrative-mode CHECK constraint was a third drift in the same family — the
 - **Found by the production-build sweep:** badge rows that wrap on phones lost part of their 44 px tap areas to the row below (pre-existing, fixed: 14 misses → 0), and the plan heading's separator dangled when the points wrapped.
 
 **Exit criteria:**
-- [x] Every change test-first; backend against a real Postgres (0 skipped); frontend vitest, tsc, ESLint (no output), production build.
+- [x] Every change test-first; backend 1039 passed against a real Postgres (0 skipped); frontend 224 tests, tsc, ESLint (no output), production build.
 - [x] Chrome sweep of the production build at 1440/1024/768/390/360 on `/u/Shaan-alpha`, `/u/octocat`, `/u/kentcdodds` (Principal, 96), `/u/antfu` (100) and the card page: axe clean with the disclosures closed and open, no overflow, CLS 0, no hit area under 44 px; a 39-character login with a long name wraps at 360 px.
-- [ ] Fresh-context whole-branch review; its Critical and Important findings fixed test-first.
+- [x] Fresh-context whole-branch review (Opus): "With fixes", no Critical. Fixed test-first: the report's session read sending every report, shared ones included, back to its skeleton right after hydration (seen in Chrome with `/me` held: 1.27 s → none); partial GitHub answers (HTTP 200, a field null) read as real zeros, so the plan could suggest a review or a merged PR that may already exist; and a Minor re-graded by effect, the plan card crediting time with a shortfall its time list couldn't cover. The other Minors are in the progress log.
 - [ ] PR checks green and merged; prod smoke: `/health` 1.1.0, Shaan-alpha's and octocat's plans, a share page from before the release, no runtime errors.
 - [ ] `CHANGELOG.md` `[1.1.0]`; tag `v1.1.0`; GitHub Release published by `release.yml`.
 
