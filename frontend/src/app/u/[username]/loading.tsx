@@ -43,14 +43,18 @@ export default function Loading() {
 
         {/* 3. PositionBar */}
         <section className="glass space-y-3 rounded-2xl p-4 sm:p-6">
-          <div className="flex items-baseline justify-between">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <Skeleton className="h-4 w-40 bg-white/5" />
-            <Skeleton className="h-3 w-24 bg-white/5" />
+            <Skeleton className="h-3 w-32 bg-white/5" />
           </div>
-          <Skeleton className="h-2 w-full rounded-full bg-white/5" />
-          <div className="flex justify-between">
+          <div className="grid grid-cols-7 gap-1">
             {Array.from({ length: 7 }).map((_, i) => (
-              <Skeleton key={i} className="h-3 w-8 bg-white/5" />
+              <Skeleton key={i} className="h-2 rounded-full bg-white/5" />
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <Skeleton key={i} className="h-3 w-8 justify-self-center bg-white/5" />
             ))}
           </div>
         </section>

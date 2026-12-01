@@ -20,7 +20,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress, ProgressLabel } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { SearchBar } from "@/components/search-bar";
-import { Report, ScoreResult, TierInfo } from "@/types";
+import { Report, ScoreResult } from "@/types";
+import { pointsToNextChip } from "@/lib/tier";
 import { PositionBar } from "@/components/position-bar";
 import { BadgeRow } from "@/components/badge-row";
 import { SaveShareControls } from "@/components/save-share-controls";
@@ -64,18 +65,6 @@ const NarrativeCard = dynamic(
   },
 );
 
-
-function tierChipLabel(tier: TierInfo): string {
-  // Sub-rank is the % position inside the current band. "0/100" reads as
-  // "you scored zero" rather than "you just crossed the threshold"; "100/100"
-  // is the inverse problem. Give both endpoints meaningful labels.
-  const short = tier.name.replace(/ (Engineer|Developer|Builder)$/, "");
-  if (tier.sub_rank === 0 && tier.prev_tier === null) return "Starting the ladder";
-  if (tier.sub_rank === 0) return `Just promoted to ${short}`;
-  if (tier.sub_rank === 100 && tier.next_tier === null) return "Top of the ladder";
-  if (tier.sub_rank === 100) return `Edge of ${short} — promotion soon`;
-  return `${tier.sub_rank}% into tier`;
-}
 
 interface ScoreCardProps {
   title: string;
@@ -343,7 +332,7 @@ export function ResultsView({
               </h2>
               <div className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 font-mono text-xs uppercase tracking-widest text-accent">
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
-                {tierChipLabel(report.tier)}
+                {pointsToNextChip(report.tier)}
               </div>
               <p className="break-all pt-1 text-xs text-muted-foreground/70">
                 ID · SKILL-ISSUE-{report.username.toUpperCase()}-01
