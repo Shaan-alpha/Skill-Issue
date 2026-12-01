@@ -161,6 +161,30 @@ async def set_badge_enabled(
     await db.flush()
 
 
+async def get_badge_run(db: AsyncSession, login: str) -> tuple[str, int] | None:
+    """The tier and score a README badge shows, or None (v1.2.0).
+
+    Only the latest run of the person's own saved analysis counts, and only
+    while its badge is on; another user's save of this login never does. Both
+    logins match case-insensitively; a login GitHub has since given to someone
+    else could leave two owners, so the newest run wins.
+    """
+    stmt = (
+        select(AnalysisRun.tier_name, AnalysisRun.total_score)
+        .join(Analysis, Analysis.latest_run_id == AnalysisRun.id)
+        .join(User, User.id == Analysis.user_id)
+        .where(
+            func.lower(User.github_login) == login.lower(),
+            func.lower(Analysis.target_login) == login.lower(),
+            Analysis.badge_enabled.is_(True),
+        )
+        .order_by(desc(AnalysisRun.ingestion_completed_at))
+        .limit(1)
+    )
+    row = (await db.execute(stmt)).first()
+    return None if row is None else (row.tier_name, row.total_score)
+
+
 async def delete_analysis(db: AsyncSession, *, analysis_id: int, owner_id: int) -> str | None:
     """Delete an owned analysis and its runs/narratives (DB cascade).
 
