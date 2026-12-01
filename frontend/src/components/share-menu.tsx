@@ -1,11 +1,15 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Menu } from "@base-ui/react/menu";
 import { Share2 } from "lucide-react";
 import { linkedInShareUrl, shareText, xShareUrl } from "@/lib/share";
 import { trackReportShared } from "@/observability/events";
 import type { Report } from "@/types";
+
+// Where the menu opens: a report passes a slot inside its <main>, so the open
+// menu stays within a landmark; anywhere else it opens in <body>.
+export const PopupContainer = createContext<RefObject<HTMLElement | null> | undefined>(undefined);
 
 // Every item is a 44 px row.
 export const MENU_ITEM =
@@ -27,6 +31,7 @@ export function ShareMenu({
 }) {
   const [status, setStatus] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const popups = useContext(PopupContainer);
   const text = shareText(report);
   // Read when the menu opens, in the browser: the popup never renders on the server.
   const canShareSheet = typeof navigator !== "undefined" && typeof navigator.share === "function";
@@ -69,7 +74,7 @@ export function ShareMenu({
           <Share2 className="h-4 w-4" aria-hidden="true" />
           Share
         </Menu.Trigger>
-        <Menu.Portal>
+        <Menu.Portal container={popups}>
           <Menu.Positioner sideOffset={8} align="end" className="z-50">
             <Menu.Popup className="min-w-56 rounded-xl border border-white/10 bg-zinc-950/95 p-1 shadow-xl backdrop-blur-md">
               <Menu.Item className={MENU_ITEM} onClick={copyLink}>

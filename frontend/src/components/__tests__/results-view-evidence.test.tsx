@@ -216,6 +216,15 @@ describe("share menu", () => {
     expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
   });
 
+  // axe's "region": a menu portaled to <body> is content outside every landmark.
+  it("opens the menu inside the report's main landmark", () => {
+    renderReport();
+
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+
+    expect(screen.getByRole("main")).toContainElement(screen.getByRole("menu"));
+  });
+
   it("copies the snapshot's own address on a shared view", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
