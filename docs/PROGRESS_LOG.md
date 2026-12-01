@@ -40,9 +40,14 @@ Format:
 - The unit tests passed while the mobile ladder put "STAFF" under the first rung: a hidden grid item gives up its cell. Only Chrome showed it.
 - Chrome + axe caught my own regression from the ladder redraw (the progressbar lost its name) two tasks later.
 
-**Blocked / open:** F-09 waits on Shaan's PostHog lookup of `share_toggled` since 2026-10-14. Deferred minors in the ledger: the retired `interest-cohort` in Permissions-Policy (a console warning on every page), and the card page's Cache Components dev insight (its fetch sits outside `<Suspense>`).
+- **Whole-branch review** (one fresh reviewer, Opus): "With fixes", no Critical. It ran 30 adversarial `next` values through `_safe_next` and the full login → callback path; none left the site. Fixed test-first in one pass: a sign-in retry from `/?auth=failed` returned to the failure notice; the score ring kept sweeping under reduced motion (Framer's `reducedMotion="user"` skips transforms and layout, not `strokeDashoffset`); and two Minors re-graded Important by effect: an 18-digit `?page=` overflowed Postgres's int64 offset (500 → `/me` error page; page now capped at 10,000), and report link previews inherited the root's openGraph with `og:url` "/". The docs it caught (DEPLOY's and OBSERVABILITY's webhook rule, three CHANGELOG overstatements) are corrected.
 
-**Next:** fresh-context whole-branch review, then PR, CI, merge, production smoke, and a pause for Shaan before the tag.
+**Blocked / open:**
+- F-09 waits on Shaan's PostHog lookup of `share_toggled` since 2026-10-14.
+- Deferred minors (each in the ledger): `_safe_next`'s loop guard checks `/auth/` but production serves the backend under `/_/backend/auth/` (no security impact); the share page's "Shared by" row is outside every landmark since its wrapper became a `div`; Copy PNG can leave an unhandled rejection in a narrow double-failure case; `backend/.env.example`'s `FRONTEND_BASE_URL` is a redirecting host; `narrative_key()` in `cache/keys.py` is unused; `lib/tier.ts` duplicates the backend's bands untested; the position bar's screen-reader text words points outside `lib/tier.ts`; the retired `interest-cohort` in Permissions-Policy; the card page's Cache Components dev insight.
+- A property of the cadence ruling worth knowing: someone who commits exactly once a month can miss a 30-day period in a 31-day month.
+
+**Next:** PR, CI, merge, production smoke (including a real sign-in from a report page, and `/_/backend/auth/login?next=//evil.example` landing on `/`), then a pause for Shaan before the tag.
 
 ---
 

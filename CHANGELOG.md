@@ -15,14 +15,14 @@ Every version listed here must correspond to a slice in [`PLAN.md`](./PLAN.md) w
 A correctness and accessibility release. **Some scores change**: Consistency no longer drops at the start of every month.
 
 ### Changed: how scores are calculated
-- **Consistency's rhythm points no longer vanish on the 1st of the month.** The rule asked for a commit in each of the last three calendar months, counting the month that had just begun, so early in every month anyone without a commit yet lost 4 points, sometimes a whole tier, until they committed again. It now asks for a commit in each of the last three 30-day periods. Because that spans about three months, an account younger than two months can no longer earn these points by committing across a month boundary.
+- **Consistency's rhythm points no longer vanish on the 1st of the month.** The rule asked for a commit in each of the last three calendar months, counting the month that had just begun, so early in every month anyone without a commit yet lost 4 points, sometimes a whole tier, until they committed again. It now asks for a commit in each of the last three 30-day periods. Because that spans about three months, an account younger than two months can no longer earn these points by committing across a month boundary. Where only part of your recent commit history could be read, a period before that point counts as met, as long as your account existed for all of it.
 
 ### Fixed
 - **The report no longer shows a second score.** The tier bar, the label under the score and the share card showed your position inside your tier as a number out of 100, right beside your real score. They now say how far you are from the next tier: "2 pts to Staff Engineer".
-- **The tier ladder lines up.** Each tier has its own segment with its name beneath it, and the line above no longer runs into the tier name on narrow phones.
-- **Signing in brings you back to the page you were on** instead of the home page, so "Sign in to save this analysis" saves the analysis you were reading.
-- **Your history shows every saved analysis**, a page at a time, instead of only the first 20. Opening it while signed out now explains what it is instead of sending you home.
-- **Every report has its own title** in browser tabs, history and bookmarks.
+- **The tier ladder lines up.** Each tier has its own segment with its name beneath it (on phones, your current tier's), and the line above no longer runs into the tier name on narrow screens.
+- **Signing in brings you back to the page you were on** instead of the home page, so "Sign in to save this analysis" saves the analysis you were reading. Retrying after a failed sign-in no longer shows the failure message again.
+- **Your history shows every saved analysis**, a page at a time, instead of only the first 20; a page number past the end takes you to the last page. Opening it while signed out now explains what it is instead of sending you home.
+- **Every report has its own title** in browser tabs, history and bookmarks, and a shared report link previews with that person's name and opens their report.
 - **"Copy PNG" on the share card works in Safari.** A failed image download now says the copy failed instead of copying an error.
 - **The AI narrator no longer talks about a "sub-rank".** It is told the points to the next tier instead.
 - **The share-card page no longer jumps while it loads** on phones.
@@ -31,8 +31,8 @@ A correctness and accessibility release. **Some scores change**: Consistency no 
 ### Accessibility
 - **Text meets WCAG AA contrast** where it fell short: the search tip, the report's ID line and the error pages.
 - **Every page has one main landmark, and the score cards have real headings**, so screen-reader navigation reaches them.
-- **Every button and link has a touch target of at least 44 × 44 px.**
-- **With your system's reduced-motion setting on, decorative animation stops.**
+- **Every button and control has a touch target of at least 44 × 44 px** (links inside paragraphs keep their text size).
+- **With your system's reduced-motion setting on, decorative animation stops**, and the score ring starts at your score instead of sweeping to it.
 - **The AI narrator's status text no longer pulses**, which dimmed it below readable contrast half the time.
 
 ### Internal
