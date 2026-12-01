@@ -53,7 +53,7 @@ export function NarrativeCard({ username }: NarrativeCardProps) {
             </span>
           </h2>
           <p className="text-xs text-muted-foreground">
-            Real-time synthesized breakdown of your engineering footprint.
+            Written by the AI narrator from the evidence below. It never changes the score.
           </p>
         </div>
 

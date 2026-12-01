@@ -112,8 +112,9 @@ def score(profile: Profile) -> ScoreResult:
             total_workflows = (
                 sum(profile.workflow_counts.values()) if profile.workflow_counts else 0
             )
+            noun = "workflow" if total_workflows == 1 else "workflows"
             detail = (
-                f"Configures CI pipelines routinely — {total_workflows} workflows across top repos"
+                f"Configures CI pipelines routinely — {total_workflows} {noun} across top repos"
                 if total_workflows
                 else "Configures CI pipelines routinely"
             )

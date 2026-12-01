@@ -42,7 +42,10 @@ async def revalidate_share_slug(slug: str) -> None:
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT_SECONDS) as client:
             resp = await client.post(url, json=body, headers=headers)
-        if resp.status_code >= 400:
+        # Only a 2xx means the tag was revalidated. httpx doesn't follow
+        # redirects, so a 3xx (a FRONTEND_BASE_URL host that redirects to the
+        # apex, as after the 2026-07 domain cutover) did nothing at all.
+        if not 200 <= resp.status_code < 300:
             logger.warning(
                 "share.revalidate_failed slug=%s status=%s body=%s",
                 slug,

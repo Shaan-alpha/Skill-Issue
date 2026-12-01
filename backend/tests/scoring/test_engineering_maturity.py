@@ -155,3 +155,12 @@ def test_evidence_rows_add_no_points() -> None:
     profile.repos[0].manifests = ["package.json"]
 
     assert score(profile).points == before
+
+
+def test_a_single_workflow_is_not_pluralised() -> None:
+    # The evidence read "1 workflows across top repos".
+    profile = _load("profile_senior.json")
+    profile.workflow_counts = {profile.repos[0].full_name: 1}
+    ci = next(e for e in score(profile).evidence if e.signal == "ci_culture")
+    assert "1 workflow across" in ci.detail
+    assert "1 workflows" not in ci.detail

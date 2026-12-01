@@ -49,7 +49,7 @@ const NarrativeCard = dynamic(
               </span>
             </h2>
             <p className="text-xs text-muted-foreground">
-              Real-time synthesized breakdown of your engineering footprint.
+              Written by the AI narrator from the evidence below. It never changes the score.
             </p>
           </div>
           <div className="h-8 w-40 rounded-full bg-white/5" aria-hidden="true" />
@@ -411,7 +411,7 @@ export function ResultsView({
         </section>
 
         <footer className="space-y-2 pt-8 text-center text-xs uppercase tracking-widest text-muted-foreground sm:pt-12">
-          <p>Skill Issue — GitHub Reputation Protocol v{APP_VERSION}</p>
+          <p>Skill Issue v{APP_VERSION}</p>
         </footer>
       </main>
 
