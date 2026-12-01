@@ -480,6 +480,12 @@ async def test_ingest_profile_populates_languages_readme_and_external_counts() -
     assert profile.external_reviews == 4
     assert profile.has_sponsors_listing is True
     assert profile.is_developer_program_member is True
+    # v1.1.0: the report header's name and avatar, from the user record.
+    assert profile.display_name == "The Octocat"
+    assert profile.avatar_url == "https://avatars.githubusercontent.com/u/583231?v=4"
+    # Both external queries answered, so their zeros would be real zeros.
+    assert profile.external_prs_known is True
+    assert profile.external_reviews_known is True
 
 
 @pytest.mark.asyncio
@@ -923,6 +929,9 @@ async def test_ingest_profile_keeps_pr_count_when_review_query_hits_resource_lim
     assert profile.is_github_star is True
     # …and only the review count degraded to 0 rather than 500-ing the request.
     assert profile.external_reviews == 0
+    # v1.1.0: that 0 is recorded as unknown, so no "review a PR" move is offered.
+    assert profile.external_reviews_known is False
+    assert profile.external_prs_known is True
 
 
 @pytest.mark.asyncio
@@ -958,6 +967,9 @@ async def test_ingest_profile_keeps_review_count_when_pr_query_fails() -> None:
     assert profile.has_sponsors_listing is False
     # …but the independent review-count query still delivered.
     assert profile.external_reviews == 9
+    # v1.1.0: the PR half's zeros are recorded as unknown.
+    assert profile.external_prs_known is False
+    assert profile.external_reviews_known is True
 
 
 @pytest.mark.asyncio

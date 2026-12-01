@@ -466,8 +466,11 @@ async def _external_pr_signals(username: str, gh: GitHubClient) -> dict[str, Any
     }
 
 
-async def _external_review_count(username: str, gh: GitHubClient) -> int:
-    """PR review count — isolated because it's the field GitHub most often rejects."""
+async def _external_review_count(username: str, gh: GitHubClient) -> int | None:
+    """PR review count — isolated because it's the field GitHub most often rejects.
+
+    None when GitHub didn't answer, so the caller can tell an unknown count from
+    a real zero."""
     try:
         reviews = await gh.graphql(EXTERNAL_REVIEW_COUNT, {"login": username})
     except (GitHubRateLimited, GitHubCallCapExceeded):
@@ -478,7 +481,7 @@ async def _external_review_count(username: str, gh: GitHubClient) -> int:
             username,
             exc_info=True,
         )
-        return 0
+        return None
     review_user = reviews.get("user") or {}
     review_contributions = (review_user.get("contributionsCollection") or {}).get(
         "pullRequestReviewContributions"
@@ -494,7 +497,8 @@ async def _ingest_external_signals(username: str, gh: GitHubClient) -> dict[str,
     hyper-active accounts (SKILL-ISSUE-BACKEND-4); isolating it keeps the cheaper
     merged-PR / badge signals intact when only that field blows the budget. Every
     field here is a bonus signal, so any failure degrades to a conservative default
-    rather than failing the whole analysis.
+    rather than failing the whole analysis. The two `_known` flags record which
+    half answered, so a degraded zero is never offered as something to fix.
     """
     pr_signals, external_reviews = await gather_all(
         _external_pr_signals(username, gh), _external_review_count(username, gh)
@@ -506,7 +510,9 @@ async def _ingest_external_signals(username: str, gh: GitHubClient) -> dict[str,
         "external_prs_merged": 0,
         "external_orgs": set(),
         **pr_signals,
-        "external_reviews": external_reviews,
+        "external_reviews": external_reviews or 0,
+        "external_prs_known": bool(pr_signals),
+        "external_reviews_known": external_reviews is not None,
     }
 
 
@@ -580,6 +586,9 @@ async def ingest_profile(username: str, gh: GitHubClient) -> Profile:
 
     return Profile(
         username=user["login"],
+        # A blank name is no name: the report header falls back to the login.
+        display_name=(user.get("name") or "").strip() or None,
+        avatar_url=user.get("avatar_url"),
         bio=user.get("bio"),
         profile_readme_chars=_visible_chars(profile_readme),
         pinned_count=pinned_count,
@@ -590,6 +599,8 @@ async def ingest_profile(username: str, gh: GitHubClient) -> Profile:
         external_prs_merged=external_signals["external_prs_merged"],
         external_reviews=external_signals["external_reviews"],
         external_orgs=external_signals["external_orgs"],
+        external_prs_known=external_signals["external_prs_known"],
+        external_reviews_known=external_signals["external_reviews_known"],
         commit_dates=sorted(activity.days),
         commit_subjects=commit_subjects(commit_pages),
         commit_history_complete_since=activity.complete_since,
