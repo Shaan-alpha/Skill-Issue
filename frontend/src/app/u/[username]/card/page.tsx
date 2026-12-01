@@ -33,7 +33,7 @@ export default async function CardPage({ params }: PageProps) {
     <main className="container mx-auto max-w-4xl pt-20 pb-16 px-4 sm:px-6">
       <Link
         href={`/u/${encodeURIComponent(report.username)}`}
-        className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
+        className="relative tap-target inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
       >
         <ArrowLeft className="size-3.5" aria-hidden="true" />
         Back to report

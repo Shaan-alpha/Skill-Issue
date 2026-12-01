@@ -83,7 +83,7 @@ export function RefreshButton({ target, onRefreshed }: RefreshButtonProps) {
         type="button"
         onClick={handleClick}
         disabled={pending}
-        className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground disabled:opacity-50"
+        className="relative tap-target inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground disabled:opacity-50"
         aria-label={pending ? "Refreshing" : "Refresh"}
       >
         <RefreshCw className={pending ? "h-3 w-3 animate-spin" : "h-3 w-3"} aria-hidden />

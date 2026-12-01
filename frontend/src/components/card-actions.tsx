@@ -67,7 +67,7 @@ export function CardActions({ imageUrl, pageUrl }: Props) {
         type="button"
         onClick={copyPng}
         disabled={busy}
-        className="inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-1.5 text-xs font-medium hover:bg-card/80 transition-colors disabled:opacity-50"
+        className="inline-flex items-center gap-2 min-h-11 rounded-full border border-border bg-card/60 px-4 text-xs font-medium hover:bg-card/80 transition-colors disabled:opacity-50"
       >
         <Copy className="size-3.5" aria-hidden="true" />
         Copy PNG
@@ -76,7 +76,7 @@ export function CardActions({ imageUrl, pageUrl }: Props) {
         href={imageUrl}
         download
         onClick={() => trackShareCardCopied({ method: "png_download" })}
-        className="inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-1.5 text-xs font-medium hover:bg-card/80 transition-colors"
+        className="inline-flex items-center gap-2 min-h-11 rounded-full border border-border bg-card/60 px-4 text-xs font-medium hover:bg-card/80 transition-colors"
       >
         <Download className="size-3.5" aria-hidden="true" />
         Download PNG
@@ -84,7 +84,7 @@ export function CardActions({ imageUrl, pageUrl }: Props) {
       <button
         type="button"
         onClick={copyUrl}
-        className="inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-1.5 text-xs font-medium hover:bg-card/80 transition-colors"
+        className="inline-flex items-center gap-2 min-h-11 rounded-full border border-border bg-card/60 px-4 text-xs font-medium hover:bg-card/80 transition-colors"
       >
         <Link2 className="size-3.5" aria-hidden="true" />
         Copy URL

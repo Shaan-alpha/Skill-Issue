@@ -63,7 +63,7 @@ export function HistoryCard({
           type="button"
           aria-label={`Delete @${analysis.target_login}`}
           onClick={() => onDelete(analysis.id)}
-          className="absolute right-2 top-2 z-10 rounded-full p-1 text-muted-foreground/60 hover:bg-white/5 hover:text-foreground"
+          className="absolute right-2 top-2 z-10 tap-target rounded-full p-1 text-muted-foreground/60 hover:bg-white/5 hover:text-foreground"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>

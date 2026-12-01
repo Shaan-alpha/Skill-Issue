@@ -124,7 +124,7 @@ export function HistoryGrid({ analyses }: { analyses: SavedAnalysis[] }) {
           <button
             type="button"
             onClick={handleUndo}
-            className="font-medium text-accent hover:underline"
+            className="relative tap-target font-medium text-accent hover:underline"
           >
             Undo
           </button>
@@ -139,7 +139,7 @@ export function HistoryGrid({ analyses }: { analyses: SavedAnalysis[] }) {
           <button
             type="button"
             onClick={() => setNotice(null)}
-            className="shrink-0 font-medium text-accent hover:underline"
+            className="relative tap-target shrink-0 font-medium text-accent hover:underline"
           >
             Dismiss
           </button>

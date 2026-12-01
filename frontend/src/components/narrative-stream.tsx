@@ -112,7 +112,7 @@ export function NarrativeStream({ username, mode }: NarrativeStreamProps) {
               setStatus("streaming");
               setRetryKey((k) => k + 1);
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs text-white font-medium transition-colors border border-white/10"
+            className="relative tap-target flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs text-white font-medium transition-colors border border-white/10"
           >
             <RotateCcw className="w-3 h-3" />
             <span>Retry Streaming</span>
@@ -181,7 +181,7 @@ export function NarrativeStream({ username, mode }: NarrativeStreamProps) {
                     setStatus("streaming");
                     setRetryKey((k) => k + 1);
                   }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs text-white font-medium transition-colors border border-white/10"
+                  className="relative tap-target flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs text-white font-medium transition-colors border border-white/10"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Try Again</span>

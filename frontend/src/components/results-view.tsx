@@ -237,7 +237,7 @@ export function ResultsView({
         <header className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
-            className="group flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="group relative tap-target flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" aria-hidden="true" />
             Back to search
@@ -259,7 +259,7 @@ export function ResultsView({
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Open ${report.username}'s GitHub profile`}
-              className="glass glass-hover rounded-full p-2"
+              className="glass glass-hover relative tap-target rounded-full p-2"
             >
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </Link>

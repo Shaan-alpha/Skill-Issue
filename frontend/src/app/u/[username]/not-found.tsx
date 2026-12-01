@@ -19,7 +19,7 @@ export default function UserNotFound() {
         </div>
         <Link
           href="/"
-          className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/10"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/10"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Try another username

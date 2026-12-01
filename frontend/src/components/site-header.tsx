@@ -58,7 +58,7 @@ function BrandLink() {
     <Link
       href="/"
       aria-label="Skill Issue — home"
-      className="group flex items-center gap-2 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+      className="group relative tap-target flex items-center gap-2 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
     >
       <BrandMark className="h-7 w-7 transition-transform group-hover:scale-105" />
       <span className="text-sm font-semibold tracking-tight text-foreground">
@@ -76,7 +76,7 @@ function HeaderInner() {
       <button
         type="button"
         onClick={() => { trackSignInClicked(); signIn(); }}
-        className="inline-flex items-center gap-2 rounded-full border border-border bg-card/40 px-4 py-1.5 text-sm font-medium text-foreground hover:bg-card/60 transition-colors"
+        className="relative tap-target inline-flex items-center gap-2 rounded-full border border-border bg-card/40 px-4 py-1.5 text-sm font-medium text-foreground hover:bg-card/60 transition-colors"
         aria-label="Sign in with GitHub"
       >
         Sign in with GitHub
@@ -89,29 +89,33 @@ function HeaderInner() {
   return (
     <Menu.Root>
       <Menu.Trigger
-        className="size-9 rounded-full overflow-hidden border border-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+        className="relative tap-target size-9 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         aria-label={`Signed in as ${login}`}
       >
-        {avatar_url ? (
-          <Image
-            src={avatar_url}
-            alt=""
-            width={36}
-            height={36}
-            className="size-full object-cover"
-          />
-        ) : (
-          <span className="grid place-items-center size-full text-xs">
-            {login.slice(0, 2)}
-          </span>
-        )}
+        {/* The clip lives on this inner span so the trigger's 44 px hit
+            area (tap-target) isn't clipped with it. */}
+        <span className="block size-full overflow-hidden rounded-full border border-border">
+          {avatar_url ? (
+            <Image
+              src={avatar_url}
+              alt=""
+              width={36}
+              height={36}
+              className="size-full object-cover"
+            />
+          ) : (
+            <span className="grid place-items-center size-full text-xs">
+              {login.slice(0, 2)}
+            </span>
+          )}
+        </span>
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={8}>
           <Menu.Popup className="min-w-[200px] rounded-lg border border-border bg-card/95 backdrop-blur-md p-1 shadow-2xl text-sm">
             <Menu.LinkItem
               href="/me"
-              className="block rounded-md px-3 py-2 hover:bg-accent/10"
+              className="flex min-h-11 items-center rounded-md px-3 hover:bg-accent/10"
             >
               My analyses
             </Menu.LinkItem>
@@ -122,7 +126,7 @@ function HeaderInner() {
               // full document load is the only way to drop that cache.
               // eslint-disable-next-line @next/next/no-location-assign-relative-destination
               onClick={() => signOut().then(() => (window.location.href = "/"))}
-              className="block w-full text-left rounded-md px-3 py-2 hover:bg-accent/10"
+              className="flex min-h-11 w-full items-center text-left rounded-md px-3 hover:bg-accent/10"
             >
               Sign out
             </Menu.Item>

@@ -37,7 +37,7 @@ export function SaveShareControls({ initialShareSlug, analysisId, username }: Pr
         <button
           type="button"
           onClick={signIn}
-          className="inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-1.5 text-xs font-medium hover:bg-card/80 transition-colors"
+          className="relative tap-target inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-1.5 text-xs font-medium hover:bg-card/80 transition-colors"
         >
           <LogIn className="size-3.5" aria-hidden="true" />
           Sign in with GitHub
@@ -101,7 +101,7 @@ export function SaveShareControls({ initialShareSlug, analysisId, username }: Pr
         onClick={toggleShare}
         disabled={busy || !analysisId}
         aria-pressed={!!shareSlug}
-        className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+        className={`relative tap-target inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
           shareSlug
             ? "bg-accent/20 border border-accent/30 text-accent"
             : "bg-card/60 border border-border hover:bg-card/80"
@@ -121,7 +121,7 @@ export function SaveShareControls({ initialShareSlug, analysisId, username }: Pr
       </button>
       <a
         href={`/u/${encodeURIComponent(username)}/card`}
-        className="inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-1.5 text-xs font-medium hover:bg-card/80 transition-colors"
+        className="relative tap-target inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-1.5 text-xs font-medium hover:bg-card/80 transition-colors"
       >
         <ImageIcon className="size-3.5" aria-hidden="true" />
         Share card

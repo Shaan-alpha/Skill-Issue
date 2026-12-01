@@ -49,7 +49,7 @@ export default async function MePage({
         </p>
         <Link
           href="/"
-          className="inline-flex rounded-full bg-foreground text-background px-5 py-2 text-sm font-medium"
+          className="inline-flex min-h-11 items-center rounded-full bg-foreground text-background px-5 text-sm font-medium"
         >
           Go analyze
         </Link>
@@ -71,7 +71,7 @@ export default async function MePage({
             <a
               key={s}
               href={`?sort=${s}`}
-              className={`rounded-full px-3 py-1 border ${
+              className={`relative tap-target rounded-full px-3 py-1 border ${
                 s === sort
                   ? "border-accent bg-accent/10 text-accent"
                   : "border-border text-muted-foreground hover:text-foreground"

@@ -178,3 +178,18 @@
     -webkit-text-fill-color: transparent;
   }
 }
+/* v1.0.19 — a hit area of at least 44 x 44 px around a control whose visual
+   box is smaller (badges, footer links, the narrative toggle). An invisible
+   pseudo-element, centred, so nothing moves. The element must be positioned
+   (add `relative` unless it is already absolute) and must not clip overflow. */
+@utility tap-target {
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
