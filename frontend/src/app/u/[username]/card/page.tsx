@@ -39,8 +39,8 @@ export default async function CardPage({ params }: PageProps) {
         Back to report
       </Link>
 
-      <h1 className="mt-6 text-2xl font-semibold tracking-tight sm:text-3xl">
-        Your Skill Issue card
+      <h1 className="mt-6 break-words text-2xl font-semibold tracking-tight sm:text-3xl">
+        {report.username}&apos;s Skill Issue card
       </h1>
       <p className="mt-2 text-sm text-muted-foreground max-w-prose">
         Drop this anywhere — LinkedIn, X, Discord, your portfolio. Pasting the
