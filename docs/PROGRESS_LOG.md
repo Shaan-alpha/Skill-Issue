@@ -19,6 +19,33 @@ Format:
 
 ---
 
+## 2026-12-01 — Claude (Opus 5.5) with Shaan — v1.0.19: correctness + accessibility sweep
+
+**Slice:** v1.0.19. Design spec `docs/superpowers/specs/2026-12-01-v1.0.19-correctness-accessibility-design.md`, plan `docs/superpowers/plans/2026-12-01-v1.0.19-correctness-accessibility.md`; ledger in the gitignored `.superpowers/sdd/2026-12-01-v1.0.19-correctness-accessibility/`.
+
+**Done:**
+- **Design and plan.** A fresh-context builder check found two gaps, both folded in: the cadence rule's unread-history assumption could credit a 30-day period before the account existed (and the draft claimed a 90-day age limit the code never had), and sign-in always landed on the home page (F-20, which Shaan ruled should return to the starting page). Execution was inline, as Shaan chose: thirteen tasks, each test-first.
+- **Scoring (F-19):** Consistency's cadence over three 30-day periods; report cache schema v4. Locally on 2026-12-01, Shaan-alpha's Consistency goes 3 → 7 and his total 78 → 82: the month-boundary bug had dropped him from Staff to Senior that morning.
+- **Tier position in points (F-01..F-03):** `lib/tier.ts` words the tier bar, chip and share card ("2 pts to Staff Engineer", "Top tier"); the bar is a seven-rung ladder; the narrator gets `pts_to_next_tier` and `next_tier`, and `PROMPT_VERSION` keys its cache.
+- **Sign-in returns to its page (F-20)**, validated as a same-site relative path at both ends. Checked live on a local backend: `/u/octocat` stored, `//evil.example` and `/\evil.example` refused.
+- **History (F-10, F-11), titles (F-06), Copy PNG (F-08), "1 workflow" (F-18), the webhook's 2xx rule (E-2), copy (F-16).**
+- **Accessibility (F-12, F-13):** contrast, one main landmark per page (including the share page, which had two), score-card headings, a named progressbar, 44 px hit areas (a new `tap-target` utility and `.audit/hit_areas.py`, which tests the area a tap actually hits: 73 misses → 0 on the production build), reduced motion.
+- **Found by the release sweep:** the narrator's pulsing status text dipped below AA contrast (pulse removed from text), and the share-card page shifted by 0.11 on phones, in production too, because it borrowed the report's skeleton (it has its own now: 0).
+- **Verification:** backend 956 passed against Postgres 18 on port 54329 (0 skipped), ruff clean; frontend 184 tests, tsc, ESLint, production build; a Chrome sweep of `next build && next start` at 1440/1024/768/390/360 on six pages with axe, overflow, console and hit areas: clean.
+
+**Decisions (builder's calls; the full list with what each costs if wrong is in the ledger):** equal ladder segments; only the current tier labelled below `sm`; the chip's short names ("2 pts to Staff"); no tests pinning prose; `data-testid` hooks (precedent in `og-card.tsx`); the card page's own skeleton (a scope addition the sweep justified).
+
+**Learned / surprises:**
+- Existing Consistency tests always put a commit at "now", which is why none caught the month-boundary bug; the new ones freeze the clock with `tests/clock.py`.
+- The unit tests passed while the mobile ladder put "STAFF" under the first rung: a hidden grid item gives up its cell. Only Chrome showed it.
+- Chrome + axe caught my own regression from the ladder redraw (the progressbar lost its name) two tasks later.
+
+**Blocked / open:** F-09 waits on Shaan's PostHog lookup of `share_toggled` since 2026-10-14. Deferred minors in the ledger: the retired `interest-cohort` in Permissions-Policy (a console warning on every page), and the card page's Cache Components dev insight (its fetch sits outside `<Suspense>`).
+
+**Next:** fresh-context whole-branch review, then PR, CI, merge, production smoke, and a pause for Shaan before the tag.
+
+---
+
 ## 2026-12-01 — Claude (Opus 5.5) with Shaan — v1.0.18 released
 
 **Slice:** v1.0.18 closeout.
