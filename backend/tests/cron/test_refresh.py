@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -47,6 +48,7 @@ def stub_db():
         scalar=AsyncMock(),
         add=lambda *_args, **_kwargs: None,
         get=AsyncMock(),
+        begin_nested=nullcontext,
     )
 
 
@@ -262,3 +264,103 @@ async def test_cancellation_is_not_swallowed(monkeypatch):
     )
     with pytest.raises(asyncio.CancelledError):
         await run_refresh_chunk(AsyncMock())
+
+
+# --- v1.2.0: a run that fills its deadline commits as it goes ------------------
+
+
+def _refresh_stubs(monkeypatch, fetch_report) -> None:
+    monkeypatch.setattr(
+        "app.cron.refresh._resolve_token",
+        AsyncMock(return_value=("tok", TokenSource.APP_FALLBACK)),
+    )
+    monkeypatch.setattr("app.cron.refresh._fetch_report", fetch_report)
+
+
+async def test_each_refreshed_row_is_committed_as_it_goes(stub_db, monkeypatch):
+    """A run killed at the function's limit keeps every row it finished, and no
+    owner's row stays locked for the whole run."""
+    rows = [_stub_analysis(i, target=f"t-{i}") for i in (1, 2, 3)]
+    monkeypatch.setattr("app.cron.refresh._fetch_stale_analyses", AsyncMock(return_value=rows))
+    _refresh_stubs(monkeypatch, AsyncMock(side_effect=lambda username, **_: _stub_report(username)))
+    monkeypatch.setattr("app.cron.refresh._record_run", AsyncMock(return_value=None))
+
+    summary = await run_refresh_chunk(stub_db, deadline_seconds=60)
+
+    assert summary.succeeded == 3
+    assert stub_db.commit.await_count == 3
+
+
+async def test_a_row_past_its_time_limit_is_skipped_and_the_run_goes_on(stub_db, monkeypatch):
+    rows = [_stub_analysis(i, target=f"t-{i}") for i in (1, 2, 3)]
+    monkeypatch.setattr("app.cron.refresh._fetch_stale_analyses", AsyncMock(return_value=rows))
+    monkeypatch.setattr("app.cron.refresh.settings.analyze_ingest_deadline_seconds", 0.05)
+
+    async def slow_second(username: str, **_):
+        if username == "t-2":
+            await asyncio.sleep(5)
+        return _stub_report(username)
+
+    _refresh_stubs(monkeypatch, slow_second)
+    monkeypatch.setattr("app.cron.refresh._record_run", AsyncMock(return_value=None))
+
+    started = asyncio.get_running_loop().time()
+    summary = await run_refresh_chunk(stub_db, deadline_seconds=60)
+
+    assert asyncio.get_running_loop().time() - started < 2
+    assert [o.status for o in summary.outcomes] == ["succeeded", "timed_out", "succeeded"]
+    assert (summary.succeeded, summary.skipped) == (2, 1)
+
+
+async def test_a_row_never_runs_past_the_runs_deadline(stub_db, monkeypatch):
+    rows = [_stub_analysis(i, target=f"t-{i}") for i in (1, 2)]
+    monkeypatch.setattr("app.cron.refresh._fetch_stale_analyses", AsyncMock(return_value=rows))
+
+    async def hangs(username: str, **_):
+        await asyncio.sleep(30)
+
+    _refresh_stubs(monkeypatch, hangs)
+    monkeypatch.setattr("app.cron.refresh._record_run", AsyncMock(return_value=None))
+
+    started = asyncio.get_running_loop().time()
+    summary = await run_refresh_chunk(stub_db, deadline_seconds=0.3)
+
+    assert asyncio.get_running_loop().time() - started < 2
+    assert summary.outcomes[0].status == "timed_out"
+    assert summary.deadline_reached is True
+
+
+async def test_a_row_that_fails_to_save_keeps_the_rows_around_it(db, monkeypatch):
+    """A database error saving one row rolls back only that row: the rows before
+    and after it are saved, and the run carries on."""
+    from sqlalchemy import select, text
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from app.db.models import Analysis, AnalysisRun, User
+    from app.persistence.analyses import upsert_analysis
+
+    user = User(github_id=1, github_login="owner")
+    db.add(user)
+    await db.flush()
+    for target in ("t-1", "t-2", "t-3"):
+        await upsert_analysis(db, user_id=user.id, target_login=target)
+    await db.commit()
+
+    _refresh_stubs(monkeypatch, AsyncMock(side_effect=lambda username, **_: _stub_report(username)))
+    real_record = refresh_module._record_run
+
+    async def fails_on_t2(session, analysis, report, *, duration_ms):
+        if analysis.target_login == "t-2":
+            await session.execute(text("SELECT 1/0"))  # a real database error
+        return await real_record(session, analysis, report, duration_ms=duration_ms)
+
+    monkeypatch.setattr("app.cron.refresh._record_run", fails_on_t2)
+
+    summary = await run_refresh_chunk(db, deadline_seconds=60)
+
+    assert (summary.succeeded, summary.skipped) == (2, 1)
+    async with async_sessionmaker(db.bind)() as fresh:
+        saved = await fresh.scalars(
+            select(Analysis.target_login).join(AnalysisRun, AnalysisRun.analysis_id == Analysis.id)
+        )
+        assert sorted(saved) == ["t-1", "t-3"]

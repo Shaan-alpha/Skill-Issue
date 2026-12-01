@@ -14,6 +14,7 @@ tests/test_report_cache.py::test_second_call_hits_cache_not_live_ingest.
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -49,7 +50,7 @@ async def test_refresh_one_delegates_cache_write_to_fetch_report(monkeypatch, fa
     monkeypatch.setattr(refresh_module, "_fetch_report", AsyncMock(return_value=canned_report))
     monkeypatch.setattr(refresh_module, "_record_run", AsyncMock(return_value=None))
 
-    db = SimpleNamespace(commit=AsyncMock(return_value=None))
+    db = SimpleNamespace(commit=AsyncMock(return_value=None), begin_nested=nullcontext)
 
     summary = await refresh_module.run_refresh_chunk(db, limit=5, deadline_seconds=10)
     assert summary.succeeded == 1
