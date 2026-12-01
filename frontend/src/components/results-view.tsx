@@ -4,9 +4,7 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { m, useReducedMotionConfig } from "framer-motion";
 import { useEffect, useRef } from "react";
 import {
-  ArrowLeft,
   ChevronDown,
-  ExternalLink,
   Award,
   Terminal,
   Zap,
@@ -14,7 +12,6 @@ import {
   GitPullRequest,
   Target,
 } from "lucide-react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress, ProgressLabel } from "@/components/ui/progress";
@@ -23,6 +20,7 @@ import { SearchBar } from "@/components/search-bar";
 import { Report, ScoreResult } from "@/types";
 import { pointsToNextChip } from "@/lib/tier";
 import { PositionBar } from "@/components/position-bar";
+import { ReportHeader } from "@/components/report-header";
 import { BadgeRow } from "@/components/badge-row";
 import { SaveShareControls } from "@/components/save-share-controls";
 import { isCreator } from "@/lib/creator";
@@ -237,38 +235,7 @@ export function ResultsView({
   return (
     <div className={`min-h-screen bg-background px-4 py-6 sm:px-6 sm:py-12${creator ? " creator-theme" : ""}`}>
       <main className="mx-auto max-w-6xl space-y-8 sm:space-y-12">
-        <h1 className="sr-only">Engineering report for {report.username}</h1>
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/"
-            className="group relative tap-target flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" aria-hidden="true" />
-            Back to search
-          </Link>
-          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-            {creator && (
-              <Badge className="max-w-full shrink truncate border-accent/40 bg-accent/10 font-mono text-xs text-accent">
-                CREATOR · SKILL ISSUE
-              </Badge>
-            )}
-            <Badge
-              variant="outline"
-              className="max-w-[60vw] truncate border-white/10 bg-white/5 font-mono text-xs"
-            >
-              ANALYSIS: {report.username.toUpperCase()}
-            </Badge>
-            <Link
-              href={`https://github.com/${report.username}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Open ${report.username}'s GitHub profile`}
-              className="glass glass-hover relative tap-target rounded-full p-2"
-            >
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
-        </header>
+        <ReportHeader report={report} creator={creator} />
 
         {/* Side-by-side only at lg — below that the sign-in banner starves
             the search input (it collapses to a bare icon at ~768px). */}
@@ -338,9 +305,6 @@ export function ResultsView({
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
                 {pointsToNextChip(report.tier)}
               </div>
-              <p className="break-all pt-1 text-xs text-muted-foreground">
-                ID · SKILL-ISSUE-{report.username.toUpperCase()}-01
-              </p>
             </div>
           </m.div>
 

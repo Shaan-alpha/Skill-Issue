@@ -102,3 +102,13 @@ describe("score card evidence", () => {
     expect(screen.getByText(/nothing in this bucket has earned points yet/i)).toBeInTheDocument();
   });
 });
+
+describe("report header", () => {
+  // v1.1.0: the header names the person; the mono login chip and the made-up
+  // report ID said nothing the header doesn't.
+  it("drops the ANALYSIS chip and the report ID line", () => {
+    renderReport();
+    expect(screen.queryByText(/ANALYSIS:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ID · SKILL-ISSUE/)).not.toBeInTheDocument();
+  });
+});

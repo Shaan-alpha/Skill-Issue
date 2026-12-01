@@ -9,4 +9,7 @@ vi.mock("next/cache", () => ({
   cacheTag: vi.fn(),
   cacheLife: vi.fn(),
   revalidateTag: vi.fn(),
+  // Outside a prerender `io()` is an already-fulfilled promise, which React's
+  // `use` reads without suspending; Next returns the same shape at request time.
+  io: () => Object.assign(Promise.resolve(undefined), { status: "fulfilled", value: undefined }),
 }));
