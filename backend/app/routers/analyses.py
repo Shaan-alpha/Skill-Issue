@@ -100,6 +100,7 @@ async def turn_badge_off(
     user: Annotated[User, Depends(require_user)],
     _origin: Annotated[None, Depends(require_trusted_origin)],
 ) -> Response:
+    """v1.2.0: the badge goes back to "analyze →" (caches can keep the tier ~15 min)."""
     await _set_badge(db, analysis_id, user, enabled=False)
     return Response(status_code=204)
 

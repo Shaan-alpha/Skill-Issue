@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 async def iter_stale_analyses(
     db: AsyncSession,
     *,
-    limit: int = 25,
+    limit: int,
     stale_after_hours: int = 24,
 ) -> list[Analysis]:
     """Return up to `limit` analyses whose latest run completed > N hours ago

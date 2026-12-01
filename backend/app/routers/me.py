@@ -48,11 +48,7 @@ async def my_analyses(
     for a, run in rows:
         serialised.append(
             {
-                "id": a.id,
-                "target_login": a.target_login,
-                "is_public": a.is_public,
-                "share_slug": a.share_slug,
-                "badge_enabled": a.badge_enabled,
+                **_sharing(a),
                 "latest_run": None
                 if run is None
                 else {
@@ -79,6 +75,11 @@ async def my_analysis_of(
     a = await get_user_analysis_by_target(db, user_id=user.id, target_login=login)
     if a is None:
         raise HTTPException(status_code=404, detail={"error": "not_found"})
+    return _sharing(a)
+
+
+def _sharing(a: Analysis) -> dict[str, Any]:
+    """A saved analysis and how it is shared: its public link and its badge."""
     return {
         "id": a.id,
         "target_login": a.target_login,
