@@ -19,6 +19,24 @@ Format:
 
 ---
 
+## 2026-12-01 — Claude (Opus 5.5) with Shaan — v1.0.19 released
+
+**Slice:** v1.0.19 closeout.
+
+**Done:**
+- **Merged** #170 as `b2bdb84` with all five checks green, and **tagged `v1.0.19`** on it after Shaan's go-ahead; `release.yml` published the GitHub Release from `CHANGELOG [1.0.19]` and finished green.
+- **Production verified:** `/health` 1.0.19 with the database and cache up; the main pages answer 200; a report's `<title>`, `og:title` and `og:url` (`https://skillissue.tech/u/octocat`) name the report; the tier line reads "11 pts to Entry-Level Engineer" and no "/100" sub-rank is left in the HTML; the live `/_/backend/auth/login` keeps `next=/u/octocat` and refuses `//evil.example` and `/\evil.example`; a fresh narrator stream completes without "sub-rank"; Shaan-alpha reads 82, Staff Engineer (Consistency 7, "Committed in each of the last three 30-day periods"), and his share card says "8 pts to Principal Engineer"; no Vercel runtime errors.
+- **Shaan's calls at the checkpoint:** tag now with F-09 still open; keep the phone ladder labelling only the current tier.
+- **Cleanup:** the plan's SDD workspace is deleted (git history, this log and the PR carry the record); the local servers and the throwaway Postgres cluster are stopped. The audit's CDP tools stay in the gitignored `.audit/` (`ux_audit.py`, `hit_areas.py`).
+
+**Not checked in production (no account here):** a full sign-in from a report page landing back on it, and the signed-in hit areas (avatar menu, history Refresh/Delete, share toggle). Worth a look by Shaan.
+
+**Open:** F-09 (Shaan's PostHog lookup), and the deferred minors listed in the entry below.
+
+**Next:** v1.1.0, the Level-up plan and report header: brainstorm first.
+
+---
+
 ## 2026-12-01 — Claude (Opus 5.5) with Shaan — v1.0.19: correctness + accessibility sweep
 
 **Slice:** v1.0.19. Design spec `docs/superpowers/specs/2026-12-01-v1.0.19-correctness-accessibility-design.md`, plan `docs/superpowers/plans/2026-12-01-v1.0.19-correctness-accessibility.md`; ledger in the gitignored `.superpowers/sdd/2026-12-01-v1.0.19-correctness-accessibility/`.
