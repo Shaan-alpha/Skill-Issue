@@ -37,6 +37,17 @@ export function trackReportShared(props: ReportSharedProps): void {
   track("report_shared", props);
 }
 
+// v1.2.0: an analysis deleted from the history, once the delete commits, so a
+// share link that stops working can be traced to it.
+export type AnalysisDeletedProps = {
+  had_public_link: boolean;
+  had_badge: boolean;
+};
+
+export function trackAnalysisDeleted(props: AnalysisDeletedProps): void {
+  track("analysis_deleted", props);
+}
+
 export type ModeToggledProps = {
   from: "roast" | "mentor";
   to: "roast" | "mentor";

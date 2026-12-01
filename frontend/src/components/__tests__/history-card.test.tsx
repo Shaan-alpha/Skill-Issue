@@ -11,6 +11,7 @@ const analysis: SavedAnalysis = {
   target_login: "octocat",
   is_public: false,
   share_slug: null,
+  badge_enabled: false,
   latest_run: {
     total_score: 73,
     tier_name: "Senior Engineer",

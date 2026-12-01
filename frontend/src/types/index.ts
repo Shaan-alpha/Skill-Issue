@@ -97,6 +97,7 @@ export interface SavedAnalysis {
   target_login: string;
   is_public: boolean;
   share_slug: string | null;
+  badge_enabled: boolean;
   latest_run: {
     total_score: number;
     tier_name: string;
