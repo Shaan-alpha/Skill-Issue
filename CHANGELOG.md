@@ -18,12 +18,13 @@ A security release. New advisories against the web framework and a backend libra
 - **Next.js 16.4.6.** Seven moderate advisories were published against Next.js in November. Two concern features this site uses: a crafted request could poison the cached outline of a report or share page, and the image optimizer, which serves GitHub avatars here, could be made to pass SVG files it should reject. The other five concern features the site doesn't use. None was rated high or critical.
 - **A crafted request header can no longer tie up the backend.** A very long tracing header took quadratic time to read (opentelemetry-api 1.45.2).
 - **The test environment's HTML engine is patched** (happy-dom 21), closing two high-severity advisories. It runs only in tests and never reached the site.
+- **The code checker used during development is patched** (cross-spawn 7.1.2, through ESLint). Three advisories published this week, one rated critical, let crafted arguments run commands on Windows machines. It runs only on developers' machines and in the build pipeline, never on the site.
 
 ### Changed
 - **Dependencies refreshed within their current major versions:** FastAPI 0.159, Starlette 1.9, SQLAlchemy 2.0.55, the backend's Sentry SDK, PostHog's browser SDK, React 19.3.1 and others.
 
 ### Internal
-- **Two moderate advisories in build tools remain** (glob and minimatch). They reach the build only through the error-tracking SDK's current major version, are fixed in its next one, and never reach the site.
+- **Two moderate advisories in build tools remain** (glob and minimatch); a third, in glob, is fixed by glob 13.0.7. They reach the build only through the error-tracking SDK's and the linter's current versions, and never reach the site.
 - **The planned toolchain upgrades keep their names but lose their version numbers** (test toolchain; runtime majors) until they are scheduled. Next come a bug-fix and accessibility release, then features.
 
 ## [1.0.17] — 2026-10-25
