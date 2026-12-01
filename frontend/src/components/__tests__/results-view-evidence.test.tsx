@@ -194,3 +194,16 @@ describe("not yet rows", () => {
     expect(screen.queryByText("Not yet")).not.toBeInTheDocument();
   });
 });
+
+describe("report order", () => {
+  it("ends on a search for another profile, after the scoring matrix", () => {
+    renderReport();
+
+    const search = screen.getByRole("region", { name: "Analyze another profile" });
+    const matrix = screen.getByRole("heading", { name: "Scoring Matrix" });
+    expect(within(search).getByRole("textbox", { name: "GitHub username" })).toBeInTheDocument();
+    expect(matrix.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The top of the report no longer holds a second search box.
+    expect(screen.getAllByRole("textbox", { name: "GitHub username" })).toHaveLength(1);
+  });
+});

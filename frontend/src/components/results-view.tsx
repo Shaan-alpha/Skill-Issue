@@ -241,6 +241,7 @@ export function ResultsView({
   const creator = isCreator(report.username);
   // Signed-out visitors get the plan card's sign-in line; a shared view never does.
   const session = useSession();
+  const searchHeadingId = useId();
   const { breakdown } = report;
   const items = [
     {
@@ -286,20 +287,14 @@ export function ResultsView({
       <main className="mx-auto max-w-6xl space-y-8 sm:space-y-12">
         <ReportHeader report={report} creator={creator} />
 
-        {/* Side-by-side only at lg — below that the sign-in banner starves
-            the search input (it collapses to a bare icon at ~768px). */}
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          {!sharedNarrative && (
-            <SaveShareControls
-              analysisId={analysisId ?? null}
-              initialShareSlug={initialShareSlug ?? null}
-              username={canonicalUsername}
-            />
-          )}
-          <div className="flex justify-center sm:justify-end lg:flex-1">
-            <SearchBar />
-          </div>
-        </div>
+        {/* Saving and sharing are for a signed-in viewer; a shared view has neither. */}
+        {!sharedNarrative && (
+          <SaveShareControls
+            analysisId={analysisId ?? null}
+            initialShareSlug={initialShareSlug ?? null}
+            username={canonicalUsername}
+          />
+        )}
 
         <PositionBar tier={report.tier} total={report.total} />
         <BadgeRow badges={report.badges} />
@@ -388,6 +383,22 @@ export function ResultsView({
                 delay={0.05 * i + 0.3}
               />
             ))}
+          </div>
+        </section>
+
+        {/* The report opens on the person and the plan; the next search waits here. */}
+        <section aria-labelledby={searchHeadingId} className="space-y-6">
+          <div className="flex items-center gap-4">
+            <h2
+              id={searchHeadingId}
+              className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground sm:text-sm"
+            >
+              Analyze another profile
+            </h2>
+            <div className="h-px flex-1 bg-white/5" />
+          </div>
+          <div className="flex justify-center sm:justify-start">
+            <SearchBar />
           </div>
         </section>
 

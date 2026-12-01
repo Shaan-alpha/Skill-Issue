@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/auth", () => ({
-  useSession: () => ({ user: { id: 1, login: "alice", name: "Alice", avatar_url: null } }),
-  signIn: vi.fn(),
+import type { Session } from "@/types";
+
+const auth = vi.hoisted(() => ({
+  session: { user: { id: 1, login: "alice", name: "Alice", avatar_url: null } } as Session,
 }));
+vi.mock("@/lib/auth", () => ({ useSession: () => auth.session, signIn: vi.fn() }));
 vi.mock("@/observability/events", () => ({ trackShareToggled: vi.fn() }));
 
 import { SaveShareControls } from "../save-share-controls";
@@ -53,5 +55,23 @@ describe("SaveShareControls", () => {
 
     expect(screen.getByText(/nothing changed/i)).toBeInTheDocument();
     expect(revokeButton()).toBeInTheDocument();
+  });
+});
+
+describe("SaveShareControls when signed out", () => {
+  const signedIn = auth.session;
+  afterEach(() => {
+    auth.session = signedIn;
+  });
+
+  // v1.1.0: the plan card carries the one sign-in line, so this banner went.
+  it("renders nothing", () => {
+    auth.session = null;
+
+    const { container } = render(
+      <SaveShareControls initialShareSlug={null} analysisId={null} username="octocat" />,
+    );
+
+    expect(container).toBeEmptyDOMElement();
   });
 });
