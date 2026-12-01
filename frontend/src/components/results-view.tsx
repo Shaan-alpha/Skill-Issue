@@ -2,7 +2,7 @@
 
 import { Collapsible } from "@base-ui/react/collapsible";
 import { m, useReducedMotionConfig } from "framer-motion";
-import { useEffect, useId, useRef } from "react";
+import { Suspense, useEffect, useId, useRef } from "react";
 import {
   ChevronDown,
   Award,
@@ -21,7 +21,6 @@ import { pointsToNextChip } from "@/lib/tier";
 import { PositionBar } from "@/components/position-bar";
 import { ReportHeader } from "@/components/report-header";
 import { LevelUpCard } from "@/components/level-up-card";
-import { useSession } from "@/lib/auth";
 import { BadgeRow } from "@/components/badge-row";
 import { SaveShareControls } from "@/components/save-share-controls";
 import { isCreator } from "@/lib/creator";
@@ -239,8 +238,6 @@ export function ResultsView({
 
   const canonicalUsername = report.username;
   const creator = isCreator(report.username);
-  // Signed-out visitors get the plan card's sign-in line; a shared view never does.
-  const session = useSession();
   const searchHeadingId = useId();
   const { breakdown } = report;
   const items = [
@@ -287,13 +284,18 @@ export function ResultsView({
       <main className="mx-auto max-w-6xl space-y-8 sm:space-y-12">
         <ReportHeader report={report} creator={creator} />
 
-        {/* Saving and sharing are for a signed-in viewer; a shared view has neither. */}
+        {/* Saving and sharing are for a signed-in viewer; a shared view has
+            neither. Its own boundary: it reads the session, which suspends
+            right after hydration while /me is in flight, and the report must
+            not go with it. */}
         {!sharedNarrative && (
-          <SaveShareControls
-            analysisId={analysisId ?? null}
-            initialShareSlug={initialShareSlug ?? null}
-            username={canonicalUsername}
-          />
+          <Suspense fallback={null}>
+            <SaveShareControls
+              analysisId={analysisId ?? null}
+              initialShareSlug={initialShareSlug ?? null}
+              username={canonicalUsername}
+            />
+          </Suspense>
         )}
 
         <PositionBar tier={report.tier} total={report.total} />
@@ -358,7 +360,7 @@ export function ResultsView({
             transition={{ duration: 0.4, delay: 0.1 }}
             className="lg:col-span-2"
           >
-            <LevelUpCard report={report} showSignIn={!session && !sharedNarrative} />
+            <LevelUpCard report={report} showSignIn={!sharedNarrative} />
           </m.div>
         </section>
 

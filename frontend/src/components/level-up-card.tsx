@@ -1,9 +1,9 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { Suspense, useId, type ReactNode } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronDown, LogIn } from "lucide-react";
-import { signIn } from "@/lib/auth";
+import { signIn, useSession } from "@/lib/auth";
 import { points } from "@/lib/tier";
 import type { Effort, Opportunity, Report } from "@/types";
 
@@ -71,8 +71,33 @@ function ComesWithTime({ moves }: { moves: Opportunity[] }) {
   );
 }
 
+function SignInLine() {
+  return (
+    <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4 text-sm">
+      <span className="text-muted-foreground">Sign in to save this report and see it change</span>
+      <button
+        type="button"
+        onClick={signIn}
+        className="relative tap-target inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-1.5 text-xs font-medium transition-colors hover:bg-card/80"
+      >
+        <LogIn className="size-3.5" aria-hidden="true" />
+        Sign in with GitHub
+      </button>
+    </div>
+  );
+}
+
+// The session is read here, inside its own Suspense boundary. Read at the top
+// of the report, it suspended the whole report right after hydration while
+// /me was in flight, so every report fell back to its skeleton.
+function SignInWhenSignedOut() {
+  return useSession() ? null : <SignInLine />;
+}
+
 // The plan beside the score: the cheapest moves to the next tier, what only
 // time brings, and, for a signed-out visitor, a way to keep the report.
+// `showSignIn` says whether this view may offer sign-in at all (a shared view
+// never does); the line itself shows only while nobody is signed in.
 export function LevelUpCard({ report, showSignIn }: { report: Report; showSignIn: boolean }) {
   const headingId = useId();
   const missed = everyMissed(report);
@@ -153,17 +178,11 @@ export function LevelUpCard({ report, showSignIn }: { report: Report; showSignIn
       {body}
       <ComesWithTime moves={timeMoves} />
       {showSignIn && (
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4 text-sm">
-          <span className="text-muted-foreground">Sign in to save this report and see it change</span>
-          <button
-            type="button"
-            onClick={signIn}
-            className="relative tap-target inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-1.5 text-xs font-medium transition-colors hover:bg-card/80"
-          >
-            <LogIn className="size-3.5" aria-hidden="true" />
-            Sign in with GitHub
-          </button>
-        </div>
+        // Until the session answers, the line holds its place, as the server
+        // rendered it (the server has no session).
+        <Suspense fallback={<SignInLine />}>
+          <SignInWhenSignedOut />
+        </Suspense>
       )}
     </section>
   );

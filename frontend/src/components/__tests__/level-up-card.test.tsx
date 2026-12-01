@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { LevelUp, Opportunity, Report, TierInfo } from "@/types";
+import type { LevelUp, Opportunity, Report, Session, TierInfo } from "@/types";
 
 const signIn = vi.fn();
-vi.mock("@/lib/auth", () => ({ useSession: () => null, signIn: () => signIn() }));
+const auth = vi.hoisted(() => ({ session: null as Session }));
+vi.mock("@/lib/auth", () => ({ useSession: () => auth.session, signIn: () => signIn() }));
 
 import { LevelUpCard } from "../level-up-card";
 
@@ -192,6 +193,22 @@ describe("LevelUpCard", () => {
     expect(signIn).toHaveBeenCalledOnce();
 
     rerender(<LevelUpCard report={report()} showSignIn={false} />);
+    expect(
+      screen.queryByText("Sign in to save this report and see it change"),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("LevelUpCard for a signed-in viewer", () => {
+  afterEach(() => {
+    auth.session = null;
+  });
+
+  it("never asks someone already signed in to sign in", () => {
+    auth.session = { user: { id: 1, login: "alice", name: "Alice", avatar_url: null } };
+
+    render(<LevelUpCard report={report()} showSignIn />);
+
     expect(
       screen.queryByText("Sign in to save this report and see it change"),
     ).not.toBeInTheDocument();
