@@ -111,7 +111,7 @@ After the first migration: every subsequent push that includes a new migration r
 ```bash
 # Health — should report db=up and cache=up after Upstash is provisioned
 curl https://<your-vercel-host>/_/backend/health
-# -> {"status":"ok","version":"1.0.19","db":"up","cache":"up"}
+# -> {"status":"ok","version":"1.1.0","db":"up","cache":"up"}
 
 # Anonymous analyze
 curl https://<your-vercel-host>/_/backend/analyze/octocat
@@ -149,8 +149,9 @@ time curl -s -o /dev/null https://<your-vercel-host>/_/backend/analyze/octocat
 
 Cold call: ~5-8s. Warm call (cached): ≤200ms p95 target. If the warm call isn't fast, check `/health` for `cache: "up"` and verify the env vars survived the deploy.
 
-## Known limits as of v1.0.19
+## Known limits as of v1.1.0
 
+- **Reports stored before v1.1.0 have no level-up plan.** Share pages and saved analyses read the latest stored run, so until the daily refresh (or a re-analysis) writes a v1.1.0 report, their plan card says "Re-analyze to see the level-up plan" and their cards show no "Not yet" rows.
 - **Sentry source-map upload not wired.** Frontend stack traces in Sentry show minified function names — runtime capture still works, only symbolication is degraded. Re-add the `withSentryConfig` wrapper once `SENTRY_AUTH_TOKEN` / `SENTRY_ORG` / `SENTRY_PROJECT` are provisioned.
 - **Sentry alert rules not wired.** The integration ships without thresholds; needs ~1 week of baseline data first.
 - **CSP is Report-Only.** `frontend/next.config.ts` ships the Content-Security-Policy in report-only mode with `unsafe-inline`. v1.0.8 (SI-31) added the backend origin to `connect-src`, so the policy is now **promotable**; flipping it to enforcing (nonce-based) remains a deferred slice.

@@ -1,8 +1,8 @@
 import re
 from urllib.parse import urlsplit
 
-from app.models import Evidence, Profile, ScoreResult
-from app.scoring.base import make_result
+from app.models import Evidence, Opportunity, Profile, ScoreResult
+from app.scoring.base import count_of, make_result
 
 MAX_POINTS = 15
 
@@ -14,6 +14,60 @@ MAX_POINTS = 15
 _README_MIN_CHARS = 200  # visible text; GitHub's starter template is mostly a comment
 _MIN_PINS = 3
 _POPULAR_STARS = 50
+
+
+def _missed(profile: Profile) -> list[Opportunity]:
+    """Each signal as a move, with where the profile stands; the caller drops
+    the earned ones. The company field is never suggested: GitHub doesn't check
+    it, so suggesting it would invite a false claim."""
+    readme = profile.profile_readme_chars
+    top_stars = max((r.stars for r in profile.repos), default=None)
+    moves = [
+        Opportunity(
+            signal="profile_readme",
+            points=3,
+            action=f"Write a profile README of at least {_README_MIN_CHARS} characters",
+            now=count_of(readme, "character", "characters") if readme else None,
+            effort="minutes",
+        ),
+        Opportunity(
+            signal="curated_pins",
+            points=3,
+            action="Pin "
+            + count_of(_MIN_PINS - profile.pinned_count, "more repository", "more repositories")
+            + " to the profile",
+            now=f"{profile.pinned_count} pinned",
+            effort="minutes",
+        ),
+        Opportunity(signal="bio", points=2, action="Add a bio to the profile", effort="minutes"),
+        Opportunity(
+            signal="professional_presence",
+            points=2,
+            action="Add a website, or mark the profile available for hire",
+            effort="minutes",
+        ),
+        Opportunity(
+            signal="popular_repo",
+            points=3,
+            action=f"Get a project past {_POPULAR_STARS} stars",
+            now=f"top repository: {count_of(top_stars, 'star', 'stars')}"
+            if top_stars is not None
+            else None,
+            effort="project",
+        ),
+    ]
+    # When GitHub didn't return the recognition flags they are unknown, so
+    # nothing is suggested.
+    if profile.recognition_known:
+        moves.append(
+            Opportunity(
+                signal="pro_verification",
+                points=2,
+                action="Join the free GitHub Developer Program, or enable GitHub Sponsors",
+                effort="minutes",
+            )
+        )
+    return moves
 
 
 def score(profile: Profile) -> ScoreResult:
@@ -74,9 +128,22 @@ def score(profile: Profile) -> ScoreResult:
         pro_detail = None
     if pro_detail:
         evidence.append(Evidence(signal="pro_verification", detail=pro_detail, weight=2))
+    elif not profile.recognition_known:
+        # Say why no recognition move is offered (spec §5.2).
+        evidence.append(
+            Evidence(
+                signal="recognition_unavailable",
+                detail="GitHub didn't return Stars, Sponsors or Developer Program status this time",
+                weight=0,
+            )
+        )
 
+    earned = {e.signal for e in evidence}
     return make_result(
-        points=sum(e.weight for e in evidence), max_points=MAX_POINTS, evidence=evidence
+        points=sum(e.weight for e in evidence),
+        max_points=MAX_POINTS,
+        evidence=evidence,
+        missed=[m for m in _missed(profile) if m.signal not in earned],
     )
 
 

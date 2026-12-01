@@ -1,8 +1,10 @@
 import pathlib
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
-from app.models import Profile
+from app.models import Opportunity, Profile, Repo, ScoreResult
 from app.scoring.engineering_maturity import MAX_POINTS, score
 
 
@@ -164,3 +166,152 @@ def test_a_single_workflow_is_not_pluralised() -> None:
     ci = next(e for e in score(profile).evidence if e.signal == "ci_culture")
     assert "1 workflow across" in ci.detail
     assert "1 workflows" not in ci.detail
+
+
+# --- What's missed (v1.1.0): every unearned signal as a move -----------------
+
+
+def _repo(name: str, **overrides: Any) -> Repo:
+    """A JavaScript repository that earns nothing unless told to."""
+    fields: dict[str, Any] = {
+        "name": name,
+        "full_name": f"alice/{name}",
+        "primary_language": "JavaScript",
+        "stars": 0,
+        "forks": 0,
+        "is_fork": False,
+        "has_readme": False,
+        "has_tests": False,
+        "has_ci": False,
+        "deployment_hints": [],
+        "size_kb": 10,
+        "last_commit_at": None,
+        "created_at": datetime.now(UTC) - timedelta(days=400),
+    }
+    return Repo(**{**fields, **overrides})
+
+
+def _profile(repos: list[Repo], **overrides: Any) -> Profile:
+    fields: dict[str, Any] = {
+        "username": "alice",
+        "bio": None,
+        "profile_readme_chars": 0,
+        "followers": 0,
+        "public_repos": len(repos),
+        "languages": {"JavaScript": 1000} if repos else {},
+        "repos": repos,
+        "external_prs_merged": 0,
+        "external_reviews": 0,
+        "commit_dates": [],
+        "account_created_at": datetime.now(UTC) - timedelta(days=400),
+    }
+    return Profile(**{**fields, **overrides})
+
+
+def _move(result: ScoreResult, signal: str) -> Opportunity | None:
+    return next((o for o in result.missed if o.signal == signal), None)
+
+
+def test_an_earned_signal_is_never_missed() -> None:
+    repos = [
+        _repo("a", primary_language="TypeScript", has_ci=True, size_kb=250),
+        _repo("b", has_ci=True, has_tests=True, deployment_hints=["dockerfile"]),
+        _repo("c", has_ci=True),
+    ]
+    profile = _profile(repos, languages={"TypeScript": 900, "JavaScript": 100})
+
+    result = score(profile)
+
+    assert result.points == MAX_POINTS
+    assert result.missed == []
+
+
+def test_missed_points_add_up_to_the_bucket_when_nothing_is_earned() -> None:
+    result = score(_profile([_repo("a")]))
+
+    assert result.points == 0
+    assert sum(o.points for o in result.missed) == MAX_POINTS
+
+
+def test_a_missing_typed_language_is_a_project() -> None:
+    move = _move(score(_profile([_repo("a")])), "typed_language")
+
+    assert move == Opportunity(
+        signal="typed_language",
+        points=4,
+        action="Build a project in a statically typed language (TypeScript, Go, Rust…)",
+        effort="project",
+    )
+
+
+def test_a_missing_second_language_is_a_project() -> None:
+    move = _move(score(_profile([_repo("a")])), "language_diversity")
+
+    assert move == Opportunity(
+        signal="language_diversity",
+        points=4,
+        action="Write at least 5% of your code in a second language",
+        effort="project",
+    )
+
+
+def test_a_missing_substantial_repo_names_the_largest_one() -> None:
+    repos = [_repo("a", size_kb=120), _repo("b", size_kb=40)]
+
+    move = _move(score(_profile(repos)), "multi_folder_structure")
+
+    assert move == Opportunity(
+        signal="multi_folder_structure",
+        points=4,
+        action="Build a project past 200 KB of code",
+        now="largest: 120 KB",
+        effort="project",
+    )
+
+
+def test_a_missing_ci_culture_says_how_many_more_repositories() -> None:
+    repos = [_repo("a", has_ci=True), _repo("b"), _repo("c")]
+
+    move = _move(score(_profile(repos)), "ci_culture")
+
+    assert move == Opportunity(
+        signal="ci_culture",
+        points=4,
+        action="Add CI to 2 more repositories",
+        now="1 of 3",
+        effort="hour",
+    )
+
+
+def test_one_repository_short_of_ci_culture_reads_in_the_singular() -> None:
+    repos = [_repo("a", has_ci=True), _repo("b", has_ci=True), _repo("c")]
+
+    move = _move(score(_profile(repos)), "ci_culture")
+
+    assert move is not None
+    assert (move.action, move.now) == ("Add CI to 1 more repository", "2 of 3")
+
+
+def test_missing_production_readiness_is_a_project() -> None:
+    move = _move(score(_profile([_repo("a")])), "production_ready")
+
+    assert move == Opportunity(
+        signal="production_ready",
+        points=4,
+        action="Add tests to a project that has deployment files",
+        effort="project",
+    )
+
+
+def test_without_repositories_every_move_starts_from_nothing() -> None:
+    result = score(_profile([]))
+
+    assert [o.signal for o in result.missed] == [
+        "typed_language",
+        "language_diversity",
+        "multi_folder_structure",
+        "ci_culture",
+        "production_ready",
+    ]
+    assert _move(result, "multi_folder_structure").now is None  # type: ignore[union-attr]
+    assert _move(result, "ci_culture").now == "0 of 3"  # type: ignore[union-attr]

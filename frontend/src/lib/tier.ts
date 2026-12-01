@@ -14,7 +14,7 @@ export const TIERS: readonly { name: TierName; short: string; lower: number; upp
 
 // Where a report sits on the ladder, said in points, the same unit as the
 // score. The within-tier sub-rank ("87/100") read as a second score.
-function points(n: number): string {
+export function points(n: number): string {
   return `${n} ${n === 1 ? "pt" : "pts"}`;
 }
 

@@ -2,11 +2,9 @@
 
 import { Collapsible } from "@base-ui/react/collapsible";
 import { m, useReducedMotionConfig } from "framer-motion";
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useId, useRef } from "react";
 import {
-  ArrowLeft,
   ChevronDown,
-  ExternalLink,
   Award,
   Terminal,
   Zap,
@@ -14,15 +12,15 @@ import {
   GitPullRequest,
   Target,
 } from "lucide-react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress, ProgressLabel } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
 import { SearchBar } from "@/components/search-bar";
-import { Report, ScoreResult } from "@/types";
+import { Opportunity, Report, ScoreResult } from "@/types";
 import { pointsToNextChip } from "@/lib/tier";
 import { PositionBar } from "@/components/position-bar";
+import { ReportHeader } from "@/components/report-header";
+import { LevelUpCard } from "@/components/level-up-card";
 import { BadgeRow } from "@/components/badge-row";
 import { SaveShareControls } from "@/components/save-share-controls";
 import { isCreator } from "@/lib/creator";
@@ -74,10 +72,41 @@ interface ScoreCardProps {
   delay: number;
 }
 
+// A signal not yet earned: an outline marker and muted points, so it never
+// reads as earned. A gated move says which tier unlocks it.
+function NotYetRow({ move }: { move: Opportunity }) {
+  return (
+    <li className="flex items-start gap-2.5 text-xs leading-relaxed">
+      <span className="mt-px min-w-8 shrink-0 rounded-full border border-white/15 px-1.5 py-px text-center font-mono text-[11px] tabular-nums text-muted-foreground">
+        +{move.points}
+      </span>
+      <span className="min-w-0 break-words text-muted-foreground">
+        <span>{move.action}</span>
+        {move.now && (
+          <>
+            <span aria-hidden="true"> · </span>
+            <span>{move.now}</span>
+          </>
+        )}
+        {move.unlocks_at && (
+          <>
+            <span aria-hidden="true"> · </span>
+            <span>unlocks at {move.unlocks_at}</span>
+          </>
+        )}
+      </span>
+    </li>
+  );
+}
+
 // Every point is backed by evidence; this is where a reader sees it. Rows
-// that earned points carry their weight, context rows (weight 0) carry none.
+// that earned points carry their weight, context rows (weight 0) carry none,
+// and what the card is still missing follows them.
 function EvidenceList({ title, result }: { title: string; result: ScoreResult }) {
   const { points, max_points, evidence } = result;
+  // Absent on reports stored before v1.1.0, which render as they always did.
+  const missed = result.missed ?? [];
+  const notYetId = useId();
   return (
     <Collapsible.Root className="border-t border-white/5 pt-1">
       <Collapsible.Trigger className="group -mx-1 flex min-h-11 w-[calc(100%+0.5rem)] items-center justify-between gap-2 rounded-md px-1 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
@@ -113,6 +142,21 @@ function EvidenceList({ title, result }: { title: string; result: ScoreResult })
             ))
           )}
         </ul>
+        {missed.length > 0 && (
+          <div className="space-y-2 pb-1 pt-2">
+            <p
+              id={notYetId}
+              className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground"
+            >
+              Not yet
+            </p>
+            <ul aria-labelledby={notYetId} className="space-y-2">
+              {missed.map((move) => (
+                <NotYetRow key={move.signal} move={move} />
+              ))}
+            </ul>
+          </div>
+        )}
       </Collapsible.Panel>
     </Collapsible.Root>
   );
@@ -194,6 +238,7 @@ export function ResultsView({
 
   const canonicalUsername = report.username;
   const creator = isCreator(report.username);
+  const searchHeadingId = useId();
   const { breakdown } = report;
   const items = [
     {
@@ -237,53 +282,21 @@ export function ResultsView({
   return (
     <div className={`min-h-screen bg-background px-4 py-6 sm:px-6 sm:py-12${creator ? " creator-theme" : ""}`}>
       <main className="mx-auto max-w-6xl space-y-8 sm:space-y-12">
-        <h1 className="sr-only">Engineering report for {report.username}</h1>
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/"
-            className="group relative tap-target flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" aria-hidden="true" />
-            Back to search
-          </Link>
-          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-            {creator && (
-              <Badge className="max-w-full shrink truncate border-accent/40 bg-accent/10 font-mono text-xs text-accent">
-                CREATOR · SKILL ISSUE
-              </Badge>
-            )}
-            <Badge
-              variant="outline"
-              className="max-w-[60vw] truncate border-white/10 bg-white/5 font-mono text-xs"
-            >
-              ANALYSIS: {report.username.toUpperCase()}
-            </Badge>
-            <Link
-              href={`https://github.com/${report.username}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Open ${report.username}'s GitHub profile`}
-              className="glass glass-hover relative tap-target rounded-full p-2"
-            >
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
-        </header>
+        <ReportHeader report={report} creator={creator} />
 
-        {/* Side-by-side only at lg — below that the sign-in banner starves
-            the search input (it collapses to a bare icon at ~768px). */}
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          {!sharedNarrative && (
+        {/* Saving and sharing are for a signed-in viewer; a shared view has
+            neither. Its own boundary: it reads the session, which suspends
+            right after hydration while /me is in flight, and the report must
+            not go with it. */}
+        {!sharedNarrative && (
+          <Suspense fallback={null}>
             <SaveShareControls
               analysisId={analysisId ?? null}
               initialShareSlug={initialShareSlug ?? null}
               username={canonicalUsername}
             />
-          )}
-          <div className="flex justify-center sm:justify-end lg:flex-1">
-            <SearchBar />
-          </div>
-        </div>
+          </Suspense>
+        )}
 
         <PositionBar tier={report.tier} total={report.total} />
         <BadgeRow badges={report.badges} />
@@ -338,9 +351,6 @@ export function ResultsView({
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
                 {pointsToNextChip(report.tier)}
               </div>
-              <p className="break-all pt-1 text-xs text-muted-foreground">
-                ID · SKILL-ISSUE-{report.username.toUpperCase()}-01
-              </p>
             </div>
           </m.div>
 
@@ -348,45 +358,9 @@ export function ResultsView({
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.4, delay: 0.1 }}
-            className="glass flex flex-col justify-center space-y-5 rounded-3xl p-6 sm:space-y-6 sm:p-8 lg:col-span-2"
+            className="lg:col-span-2"
           >
-            <div className="space-y-2">
-              <Badge className="border-accent/20 bg-accent/10 text-accent">Deterministic</Badge>
-              <h2 className="text-xl font-semibold text-gradient sm:text-2xl md:text-3xl">
-                Engineering Report
-              </h2>
-            </div>
-            <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
-              <span className="text-foreground">{report.total} of 100</span> across six signals.
-              Every point is backed by evidence — no hallucinations, no vibes. Roast and Mentor
-              modes deliver real-time synthesized AI breakdowns.
-            </p>
-            <div className="grid grid-cols-2 gap-4 pt-2 sm:grid-cols-4 sm:pt-4">
-              <div className="space-y-1">
-                <p className="text-xs font-bold uppercase tracking-tighter text-muted-foreground">
-                  Reliability
-                </p>
-                <p className="text-sm font-medium">Deterministic</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-bold uppercase tracking-tighter text-muted-foreground">
-                  Insights
-                </p>
-                <p className="text-sm font-medium">Evidence-based</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-bold uppercase tracking-tighter text-muted-foreground">
-                  Mode
-                </p>
-                <p className="text-sm font-medium text-accent">AI Synthesized</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-bold uppercase tracking-tighter text-muted-foreground">
-                  Verified
-                </p>
-                <p className="text-sm font-medium text-accent">GitHub API</p>
-              </div>
-            </div>
+            <LevelUpCard report={report} showSignIn={!sharedNarrative} />
           </m.div>
         </section>
 
@@ -411,6 +385,22 @@ export function ResultsView({
                 delay={0.05 * i + 0.3}
               />
             ))}
+          </div>
+        </section>
+
+        {/* The report opens on the person and the plan; the next search waits here. */}
+        <section aria-labelledby={searchHeadingId} className="space-y-6">
+          <div className="flex items-center gap-4">
+            <h2
+              id={searchHeadingId}
+              className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground sm:text-sm"
+            >
+              Analyze another profile
+            </h2>
+            <div className="h-px flex-1 bg-white/5" />
+          </div>
+          <div className="flex justify-center sm:justify-start">
+            <SearchBar />
           </div>
         </section>
 

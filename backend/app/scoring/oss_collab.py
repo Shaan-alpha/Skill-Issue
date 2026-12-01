@@ -1,7 +1,58 @@
-from app.models import Evidence, Profile, ScoreResult
-from app.scoring.base import make_result
+from app.models import Evidence, Opportunity, Profile, ScoreResult
+from app.scoring.base import count_of, make_result
 
 MAX_POINTS = 15
+# Merged external pull requests that earn the second five points.
+_MANY_PRS = 10
+
+
+def _missed(profile: Profile) -> list[Opportunity]:
+    """The moves still open, step by step. Nothing is offered on data GitHub
+    didn't return: its zeros are unknown, not zero."""
+    moves: list[Opportunity] = []
+    if profile.external_prs_known:
+        merged = profile.external_prs_merged
+        if merged < 1:
+            moves.append(
+                Opportunity(
+                    signal="oss_contributions",
+                    points=5,
+                    action="Get a pull request merged into someone else's repository",
+                    effort="project",
+                )
+            )
+        elif merged < _MANY_PRS:
+            more = count_of(_MANY_PRS - merged, "more pull request", "more pull requests")
+            moves.append(
+                Opportunity(
+                    signal="oss_contributions",
+                    points=5,
+                    action=f"Get {more} merged into other people's repositories",
+                    now=f"{merged} of {_MANY_PRS}",
+                    effort="project",
+                )
+            )
+        # The first organisation comes with the first merged pull request.
+        if len(profile.external_orgs) == 1:
+            moves.append(
+                Opportunity(
+                    signal="org_diversity",
+                    points=2,
+                    action="Contribute to a second organisation's repositories",
+                    now="1 so far",
+                    effort="project",
+                )
+            )
+    if profile.external_reviews_known and profile.external_reviews < 1:
+        moves.append(
+            Opportunity(
+                signal="code_review",
+                points=3,
+                action="Review a pull request in another project",
+                effort="hour",
+            )
+        )
+    return moves
 
 
 def score(profile: Profile) -> ScoreResult:
@@ -11,7 +62,7 @@ def score(profile: Profile) -> ScoreResult:
     # `external_prs_merged >= 1` -> 5 pts; `>= 10` -> 5 more pts (total 10)
     if profile.external_prs_merged >= 1:
         pr_points = 5
-        if profile.external_prs_merged >= 10:
+        if profile.external_prs_merged >= _MANY_PRS:
             pr_points += 5
         evidence.append(
             Evidence(
@@ -53,4 +104,24 @@ def score(profile: Profile) -> ScoreResult:
             )
         )
 
-    return make_result(points=points, max_points=MAX_POINTS, evidence=evidence)
+    # Say why a move is missing when GitHub held the data back (spec §5.2).
+    if not profile.external_prs_known:
+        evidence.append(
+            Evidence(
+                signal="merged_prs_unavailable",
+                detail="GitHub didn't return merged pull requests this time",
+                weight=0,
+            )
+        )
+    if not profile.external_reviews_known:
+        evidence.append(
+            Evidence(
+                signal="reviews_unavailable",
+                detail="GitHub didn't return pull request reviews this time",
+                weight=0,
+            )
+        )
+
+    return make_result(
+        points=points, max_points=MAX_POINTS, evidence=evidence, missed=_missed(profile)
+    )

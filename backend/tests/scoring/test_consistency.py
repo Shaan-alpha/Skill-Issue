@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.models import Profile
+from app.models import Opportunity, Profile, ScoreResult
 from app.scoring import consistency as consistency_module
 from app.scoring.consistency import MAX_POINTS, score
 from tests.clock import frozen_at
@@ -371,3 +371,111 @@ def test_the_cadence_evidence_names_the_thirty_day_periods(monkeypatch) -> None:
     row = next(e for e in result.evidence if e.signal == "active_cadence")
     assert row.detail == "Committed in each of the last three 30-day periods"
     assert row.weight == 4
+
+
+# --- What's missed (v1.1.0): what only time brings ---------------------------
+
+
+def _ago(*days: int) -> list[datetime]:
+    return [NOW - timedelta(days=d) for d in days]
+
+
+def _missed(result: ScoreResult) -> dict[str, Opportunity]:
+    return {o.signal: o for o in result.missed}
+
+
+def test_an_earned_signal_is_never_missed(monkeypatch) -> None:
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+
+    result = score(_profile_with(_ago(*range(1, 365))))
+
+    assert result.points == MAX_POINTS
+    assert result.missed == []
+
+
+def test_a_missed_cadence_is_a_time_item(monkeypatch) -> None:
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+    days = [d for d in range(1, 365) if not 30 <= d <= 60]
+
+    result = score(_profile_with(_ago(*days)))
+
+    assert result.missed == [
+        Opportunity(
+            signal="active_cadence",
+            points=4,
+            action="Commit in each 30-day period for the next three months",
+            effort="time",
+        )
+    ]
+
+
+def test_a_dry_spell_says_how_long_the_gap_is(monkeypatch) -> None:
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+    days = [*range(1, 101), *range(175, 365)]  # one 75-day gap, 100 to 175 days back
+
+    result = score(_profile_with(_ago(*days)))
+
+    assert result.missed == [
+        Opportunity(
+            signal="low_dry_spell",
+            points=3,
+            action="Keep committing: a gap of 60+ days has to leave the one-year window",
+            now="longest gap: 75 days",
+            effort="time",
+        )
+    ]
+
+
+def test_too_few_commit_days_say_how_many_more(monkeypatch) -> None:
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+    days = range(1, 361, 20)  # 18 days, never 60 apart, one in every 30-day period
+
+    result = score(_profile_with(_ago(*days)))
+
+    assert result.missed == [
+        Opportunity(
+            signal="high_volume",
+            points=3,
+            action="Commit on 12 more days this year",
+            now="18 of 30 days",
+            effort="time",
+        )
+    ]
+
+
+def test_a_year_without_commits_misses_all_three(monkeypatch) -> None:
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+
+    moves = _missed(score(_profile_with(_ago(400))))
+
+    assert list(moves) == ["active_cadence", "low_dry_spell", "high_volume"]
+    assert moves["low_dry_spell"].now is None
+    assert (moves["high_volume"].action, moves["high_volume"].now) == (
+        "Commit on 30 more days this year",
+        "0 of 30 days",
+    )
+
+
+def test_a_cut_history_states_its_day_count_as_a_floor(monkeypatch) -> None:
+    """Older days went unread, as the volume evidence says with "at least"."""
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+    profile = _profile_with(_ago(*range(1, 361, 20)), complete_since=NOW - timedelta(days=40))
+
+    assert _missed(score(profile))["high_volume"].now == "at least 18 of 30 days"
+
+
+def test_a_cut_history_states_only_the_gap_it_read(monkeypatch) -> None:
+    """Before the cut, commits went unread: the 166 days back to the window's
+    start may hold some, so only the read stretch's 75-day gap is stated."""
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+    days = [*range(1, 101), *range(175, 200)]
+    profile = _profile_with(_ago(*days), complete_since=NOW - timedelta(days=200))
+
+    assert _missed(score(profile))["low_dry_spell"].now == "longest gap: 75 days"
+
+
+def test_a_gap_the_read_history_is_too_short_to_measure_states_no_now(monkeypatch) -> None:
+    monkeypatch.setattr(consistency_module, "datetime", frozen_at(NOW))
+    profile = _profile_with(_ago(*range(1, 20)), complete_since=NOW - timedelta(days=20))
+
+    assert _missed(score(profile))["low_dry_spell"].now is None

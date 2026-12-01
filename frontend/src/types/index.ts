@@ -13,10 +13,26 @@ export interface Evidence {
   weight: number;
 }
 
+// How long a move takes: a profile setting, a small change in a repository,
+// real work, or only the calendar (never part of a route).
+export type Effort = "minutes" | "hour" | "project" | "time";
+
+// A signal not yet earned, as a move (v1.1.0).
+export interface Opportunity {
+  signal: string;
+  points: number;
+  action: string;
+  now?: string | null;
+  effort: Effort;
+  unlocks_at?: TierName | null;
+}
+
 export interface ScoreResult {
   points: number;
   max_points: number;
   evidence: Evidence[];
+  // Absent on reports stored before v1.1.0.
+  missed?: Opportunity[];
 }
 
 export interface ScoreBreakdown {
@@ -44,6 +60,19 @@ export interface TierInfo {
   pts_above_prev: number;
 }
 
+export interface RouteStep {
+  bucket: keyof ScoreBreakdown;
+  opportunity: Opportunity;
+}
+
+// The quickest route to the next tier; null at the top tier.
+export interface LevelUp {
+  target_tier: TierName;
+  pts_needed: number;
+  route: RouteStep[];
+  reaches_target: boolean;
+}
+
 export interface Report {
   username: string;
   tier: TierInfo;
@@ -51,6 +80,10 @@ export interface Report {
   breakdown: ScoreBreakdown;
   total: number;
   generated_at: string;
+  // v1.1.0 fields, absent on reports stored before it.
+  display_name?: string | null;
+  avatar_url?: string | null;
+  level_up?: LevelUp | null;
 }
 
 export type NarrativeMode = "roast" | "mentor";

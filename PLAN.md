@@ -67,7 +67,7 @@
 | **v1.0.17** | Dependency advisories — Next.js 16.4.3 (two critical remote-code-execution advisories), DOMPurify 3.4.17, certifi 2026.10.23; no score changes | ✅ shipped |
 | **v1.0.18** | Security patch — Next.js 16.4.6 (seven November advisories), opentelemetry-api 1.45.2, happy-dom 21, cross-spawn 7.1.2 | ✅ shipped |
 | **v1.0.19** | Correctness + accessibility sweep — Consistency month-boundary fix, tier position in points, sign-in returns to its page, report titles, Safari copy, history pagination, accessibility (2026-12-01 audit) | ✅ shipped |
-| **v1.1.0** | Level-up plan + report header — the points you missed and how to earn them | 📋 proposed |
+| **v1.1.0** | Level-up plan + report header — the points you missed, the quickest route to the next tier, and whose report it is | 🚧 in progress |
 | **v1.2.0** | Share everywhere + README badge | 📋 proposed |
 | **v1.3.0** | Progress — in-app score history, then the Progress Pulse email | 📋 proposed |
 | — | Test toolchain — TypeScript 6, Vitest 5 (+ @vitest/ui), jest-dom 7 | 📋 proposed, unscheduled |
@@ -1219,13 +1219,29 @@ The narrative-mode CHECK constraint was a third drift in the same family — the
 
 ---
 
-## v1.1.0 — Level-up plan + report header (proposed)
+## v1.1.0 — Level-up plan + report header
 
 **Goal:** Tell people what to do next. The report explains the points earned but never the points missed. Every scorer knows its own thresholds, so it can list each unearned signal with its points, the person's current value against the threshold, and the action that earns it ("Pin 3 repositories: +3, you pin 1"), tagged quick win / project / time-gated, plus the quickest route to the next tier. Deterministic, unlike the LLM-written tips competing analyzers give.
 
 **Also:** a report header that shows who the report is about (avatar, name, login, when it was analyzed) in place of the static "Engineering Report" card, which carries the same marketing copy on every report (audit F-04, F-05, F-14).
 
-**Design:** to brainstorm (Shaan chose this as the first feature slice, 2026-12-01).
+**Design spec:** [`docs/superpowers/specs/2026-12-01-v1.1.0-level-up-plan-design.md`](./docs/superpowers/specs/2026-12-01-v1.1.0-level-up-plan-design.md) · **Plan:** [`docs/superpowers/plans/2026-12-01-v1.1.0-level-up-plan.md`](./docs/superpowers/plans/2026-12-01-v1.1.0-level-up-plan.md)
+
+**Rulings (Shaan, 2026-12-01):** the plan sits beside the score and in each score card; setting up CI is an hour's move, worded toward a workflow that runs real checks; the search box moves to the bottom of the report at every width.
+
+**Delivered (12 tasks, inline, each test-first; ledger in the gitignored `.superpowers/sdd/2026-12-01-v1.1.0-level-up-plan/`):**
+- **What each scorer missed:** every unearned signal becomes an `Opportunity` (points, action, where the profile stands, effort, the tier that unlocks it). The scorers' point logic is unchanged apart from four thresholds pulled into constants that the copy reads too. Licence moves below Professional carry `unlocks_at`, read from a flag depth enrichment sets. Ingestion now keeps the display name and avatar and records when GitHub withheld the merged-PR or review query; those moves are then withheld and the card says why.
+- **The quickest route** (`app/scoring/route.py`): the cheapest set of moves that reaches the next tier, by effort weight (minutes 1, hour 3, project 10), then fewer moves, more points and the spec's preference order. It is an exact branch and bound, matched to brute force on 150 seeded random cases, and runs under 8 ms in the 20-candidate worst case. Time-only and gated moves never enter a route. Report cache schema v5; the narrator's payload and prompt version are unchanged, and a test pins that the plan and identity stay out of it.
+- **The report:** a header (avatar, name, `@login`, "analyzed 2 hours ago", GitHub link); the plan card beside the score (route, "= 90, Principal Engineer", a collapsed "Comes with time" list, "Top tier" with what's left, a re-analyze note for stored reports, and the one sign-in line for signed-out visitors); "Not yet" rows in each score card; the search at the end; a rebuilt skeleton.
+- **Live routes match the design's worked examples:** octocat pins three repositories and sets up CI (11 pts to Entry-Level); Shaan-alpha reviews a pull request and gets two more merged (8 pts to Principal).
+- **Found by the production-build sweep:** badge rows that wrap on phones lost part of their 44 px tap areas to the row below (pre-existing, fixed: 14 misses → 0), and the plan heading's separator dangled when the points wrapped.
+
+**Exit criteria:**
+- [x] Every change test-first; backend 1039 passed against a real Postgres (0 skipped); frontend 224 tests, tsc, ESLint (no output), production build.
+- [x] Chrome sweep of the production build at 1440/1024/768/390/360 on `/u/Shaan-alpha`, `/u/octocat`, `/u/kentcdodds` (Principal, 96), `/u/antfu` (100) and the card page: axe clean with the disclosures closed and open, no overflow, CLS 0, no hit area under 44 px; a 39-character login with a long name wraps at 360 px.
+- [x] Fresh-context whole-branch review (Opus): "With fixes", no Critical. Fixed test-first: the report's session read sending every report, shared ones included, back to its skeleton right after hydration (seen in Chrome with `/me` held: 1.27 s → none); partial GitHub answers (HTTP 200, a field null) read as real zeros, so the plan could suggest a review or a merged PR that may already exist; and a Minor re-graded by effect, the plan card crediting time with a shortfall its time list couldn't cover. The other Minors are in the progress log.
+- [ ] PR checks green and merged; prod smoke: `/health` 1.1.0, Shaan-alpha's and octocat's plans, a share page from before the release, no runtime errors.
+- [ ] `CHANGELOG.md` `[1.1.0]`; tag `v1.1.0`; GitHub Release published by `release.yml`.
 
 ---
 

@@ -1,9 +1,9 @@
 "use client";
 
-import { Check, Image as ImageIcon, Link2, LogIn, Share2 } from "lucide-react";
+import { Check, Image as ImageIcon, Link2, Share2 } from "lucide-react";
 import { useState } from "react";
 
-import { signIn, useSession } from "@/lib/auth";
+import { useSession } from "@/lib/auth";
 import type { ShareResponse } from "@/types";
 import { trackShareToggled } from "@/observability/events";
 
@@ -27,24 +27,9 @@ export function SaveShareControls({ initialShareSlug, analysisId, username }: Pr
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Anonymous viewers see a sign-in CTA so the feature is discoverable.
-  if (!session) {
-    return (
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/5 bg-card/30 px-4 py-3 text-sm">
-        <span className="text-muted-foreground">
-          Sign in to save this analysis to your history and share it with a link.
-        </span>
-        <button
-          type="button"
-          onClick={signIn}
-          className="relative tap-target inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-1.5 text-xs font-medium hover:bg-card/80 transition-colors"
-        >
-          <LogIn className="size-3.5" aria-hidden="true" />
-          Sign in with GitHub
-        </button>
-      </div>
-    );
-  }
+  // Signed out there is nothing to save or share; the plan card beside the
+  // score carries the one sign-in line (v1.1.0).
+  if (!session) return null;
 
   async function toggleShare() {
     if (!analysisId) return;

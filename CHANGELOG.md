@@ -10,6 +10,25 @@ Every version listed here must correspond to a slice in [`PLAN.md`](./PLAN.md) w
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-01
+
+Every report now says what to do next. **No scores change.**
+
+### Added
+- **A plan to the next tier, beside your score.** "Path to Principal Engineer · 8 pts" lists the quickest moves that get you there, each with its points, where you stand ("8 of 10", "1 pinned") and roughly how long it takes (a few minutes, an hour, a project), and the score they land you on. Profile settings come before changes to a repository, and those before whole projects. What only time can bring, like an older account or another year of commits, is listed separately. At the top tier the card shows what's left to earn.
+- **"Not yet" in every score card.** Under the points a card earned, "Why N of M" now lists the ones it didn't, with what would earn each. A move that only counts from a higher tier says so ("unlocks at Professional Developer").
+- **A header that says whose report it is:** the person's GitHub avatar, name and login, how long ago the report was made, and a link to their profile.
+
+### Changed
+- **The report opens on the person and the plan.** The search box moved to the end of the report ("Analyze another profile"), the sign-in prompt is one line in the plan card, and the box of fixed copy beside the score is gone.
+- **When GitHub won't return someone's merged pull requests or reviews,** which happens for some very active accounts, the score card says so and the plan suggests nothing based on the missing numbers, rather than advising work that may already be done.
+
+### Fixed
+- **Badges keep their full tap area on phones** when they wrap onto a second row.
+
+### Internal
+- Cached reports from before this release are not reused. Shared and saved reports show the plan after their next daily refresh; until then their plan card asks for a re-analysis.
+
 ## [1.0.19] — 2026-12-01
 
 A correctness and accessibility release. **Some scores change**: Consistency no longer drops at the start of every month.

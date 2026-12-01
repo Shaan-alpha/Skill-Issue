@@ -448,26 +448,38 @@ async def _external_pr_signals(username: str, gh: GitHubClient) -> dict[str, Any
             exc_info=True,
         )
         return {}
-    external_user = external.get("user") or {}
-    external_prs = external.get("search") or {}
+    # GitHub answers some failures with HTTP 200, the failed field null and an
+    # error beside it, and the client keeps that partial data on purpose. A null
+    # half is unknown, not empty; the half that did arrive still counts.
+    signals: dict[str, Any] = {}
+    external_user = external.get("user")
+    if external_user is not None:
+        signals |= {
+            "has_sponsors_listing": external_user.get("hasSponsorsListing", False),
+            "is_github_star": external_user.get("isGitHubStar", False),
+            "is_developer_program_member": external_user.get("isDeveloperProgramMember", False),
+        }
+    external_prs = external.get("search")
+    if external_prs is not None:
+        external_orgs: set[str] = set()
+        for node in external_prs.get("nodes") or []:
+            owner_login = ((node or {}).get("repository") or {}).get("owner", {}).get("login")
+            if owner_login and owner_login.lower() != username.lower():
+                external_orgs.add(owner_login)
+        signals |= {
+            "external_prs_merged": external_prs.get("issueCount", 0),
+            "external_orgs": external_orgs,
+        }
+    if external_user is None or external_prs is None:
+        logger.warning("External PR/badge signals partly missing for %s", username)
+    return signals
 
-    external_orgs: set[str] = set()
-    for node in external_prs.get("nodes") or []:
-        owner_login = ((node or {}).get("repository") or {}).get("owner", {}).get("login")
-        if owner_login and owner_login.lower() != username.lower():
-            external_orgs.add(owner_login)
 
-    return {
-        "has_sponsors_listing": external_user.get("hasSponsorsListing", False),
-        "is_github_star": external_user.get("isGitHubStar", False),
-        "is_developer_program_member": external_user.get("isDeveloperProgramMember", False),
-        "external_prs_merged": external_prs.get("issueCount", 0),
-        "external_orgs": external_orgs,
-    }
+async def _external_review_count(username: str, gh: GitHubClient) -> int | None:
+    """PR review count — isolated because it's the field GitHub most often rejects.
 
-
-async def _external_review_count(username: str, gh: GitHubClient) -> int:
-    """PR review count — isolated because it's the field GitHub most often rejects."""
+    None when GitHub didn't answer, so the caller can tell an unknown count from
+    a real zero."""
     try:
         reviews = await gh.graphql(EXTERNAL_REVIEW_COUNT, {"login": username})
     except (GitHubRateLimited, GitHubCallCapExceeded):
@@ -478,12 +490,17 @@ async def _external_review_count(username: str, gh: GitHubClient) -> int:
             username,
             exc_info=True,
         )
-        return 0
+        return None
     review_user = reviews.get("user") or {}
     review_contributions = (review_user.get("contributionsCollection") or {}).get(
         "pullRequestReviewContributions"
     ) or {}
-    return review_contributions.get("totalCount", 0)
+    total = review_contributions.get("totalCount")
+    if not isinstance(total, int):
+        # A partial answer (HTTP 200, the field null): unknown, not zero.
+        logger.warning("External review-count signal missing for %s; degrading to 0", username)
+        return None
+    return total
 
 
 async def _ingest_external_signals(username: str, gh: GitHubClient) -> dict[str, Any]:
@@ -494,7 +511,9 @@ async def _ingest_external_signals(username: str, gh: GitHubClient) -> dict[str,
     hyper-active accounts (SKILL-ISSUE-BACKEND-4); isolating it keeps the cheaper
     merged-PR / badge signals intact when only that field blows the budget. Every
     field here is a bonus signal, so any failure degrades to a conservative default
-    rather than failing the whole analysis.
+    rather than failing the whole analysis. The `_known` flags record which data
+    GitHub actually returned, so a degraded zero is never offered as something
+    to fix.
     """
     pr_signals, external_reviews = await gather_all(
         _external_pr_signals(username, gh), _external_review_count(username, gh)
@@ -506,7 +525,10 @@ async def _ingest_external_signals(username: str, gh: GitHubClient) -> dict[str,
         "external_prs_merged": 0,
         "external_orgs": set(),
         **pr_signals,
-        "external_reviews": external_reviews,
+        "external_reviews": external_reviews or 0,
+        "external_prs_known": "external_prs_merged" in pr_signals,
+        "external_reviews_known": external_reviews is not None,
+        "recognition_known": "has_sponsors_listing" in pr_signals,
     }
 
 
@@ -580,6 +602,9 @@ async def ingest_profile(username: str, gh: GitHubClient) -> Profile:
 
     return Profile(
         username=user["login"],
+        # A blank name is no name: the report header falls back to the login.
+        display_name=(user.get("name") or "").strip() or None,
+        avatar_url=user.get("avatar_url"),
         bio=user.get("bio"),
         profile_readme_chars=_visible_chars(profile_readme),
         pinned_count=pinned_count,
@@ -590,6 +615,9 @@ async def ingest_profile(username: str, gh: GitHubClient) -> Profile:
         external_prs_merged=external_signals["external_prs_merged"],
         external_reviews=external_signals["external_reviews"],
         external_orgs=external_signals["external_orgs"],
+        external_prs_known=external_signals["external_prs_known"],
+        external_reviews_known=external_signals["external_reviews_known"],
+        recognition_known=external_signals["recognition_known"],
         commit_dates=sorted(activity.days),
         commit_subjects=commit_subjects(commit_pages),
         commit_history_complete_since=activity.complete_since,

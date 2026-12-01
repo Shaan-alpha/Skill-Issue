@@ -19,6 +19,39 @@ Format:
 
 ---
 
+## 2026-12-01 — Claude (Opus 5.5) with Shaan — v1.1.0: level-up plan + report header
+
+**Slice:** v1.1.0. Design spec `docs/superpowers/specs/2026-12-01-v1.1.0-level-up-plan-design.md`, plan `docs/superpowers/plans/2026-12-01-v1.1.0-level-up-plan.md`; ledger in the gitignored `.superpowers/sdd/2026-12-01-v1.1.0-level-up-plan/`.
+
+**Done:**
+- **Design and plan.** Shaan placed the plan beside the score and in each card, ruled CI an hour's move worded toward a workflow that runs real checks, and moved the search to the bottom at every width. A fresh-context builder check's questions were folded into the design. Execution was inline, as Shaan chose: twelve tasks, each test-first, with mutation checks on the guards.
+- **Backend:** every scorer reports what it missed as moves; the point logic is untouched apart from four thresholds that the copy now reads as constants. Ingestion keeps the display name and avatar and records whether GitHub answered the merged-PR and review queries; depth enrichment records whether licences were checked. `app/scoring/route.py` picks the quickest route (exact branch and bound, checked against brute force). Report cache schema v5. A test pins the narrator's payload free of the plan and the person's name.
+- **Frontend:** the header, the plan card, "Not yet" rows, the search at the end, no signed-out save/share banner, a rebuilt skeleton.
+- **Live check on the local stack:** octocat's route is pins + CI (11 pts to Entry-Level) and Shaan-alpha's a review + two merged pull requests (8 pts to Principal), the design's worked examples; kentcdodds (96) and antfu (100) show the top tier.
+- **Found by the release sweep:** wrapped badge rows on phones lost part of their 44 px tap areas to the row below, pre-existing (14 misses → 0 with 28 px between rows); the plan heading's separator dangled when the points wrapped.
+- **Verification:** backend 1034 passed against Postgres 18 on port 54329 (0 skipped; 1039 after the review's fix pass), ruff clean; frontend 218 tests (224 after it), tsc, ESLint silent, production build; a Chrome sweep of `next build && next start` at 1440/1024/768/390/360 on five pages: axe clean with disclosures closed and open, overflow 0, CLS 0, hit areas 0 under 44 px, a 39-character login with a long name wrapping at 360 px.
+
+**Decisions (builder's calls; the full list with what each costs if wrong is in the ledger):** moves built per scorer and filtered by the earned evidence (OSS by its own steps, since its second step is missed while the first is earned); count moves only with something to count; no licence move when a majority is already licensed below Professional; a second-organisation move only after a first; a Recruiter row when recognition data was withheld; a dry-spell gap only from history that was read; "turns three on" the calendar anniversary; branch and bound rather than enumerating 2^20 subsets; a move the preference order doesn't name loses ties; `use(io())` before the header reads the clock; the visible name as the page's h1; the shortfall wording when the plan falls short.
+
+**Learned / surprises:**
+- The local backend re-analyses on every request (no Redis), so the first sweep's probes on slow profiles measured the loading skeleton; reruns waited 18–20 s. The skeleton was axe-clean too.
+- Git Bash rewrote a `/u/antfu` argument into a Windows path; CDP scripts need `MSYS_NO_PATHCONV=1` when a path is a bare argument.
+- A mutation script's restore changed a file's line endings, which `git status` showed as modified with an empty diff; re-adding the identical file cleared it.
+- The sweep's ~50 loads tripped the narrative endpoint's 30-per-IP limit, as designed.
+
+**Blocked / open:** F-09 still waits on Shaan's PostHog lookup. The v1.0.19 deferred minors stand.
+
+**Review (fresh context, Opus):** "With fixes", no Critical. Fixed test-first in one pass:
+- **The report's session read suspended the whole report after hydration.** `useSession()` swaps the server's empty session for the `/me` request once the page hydrates, and a read at the top of `ResultsView` sent every report, shared ones included, back to its page skeleton until `/me` answered. In Chrome with `/me` held for 4 s, the report was hidden for 1.27 s; after the fix, never. The sign-in line reads the session inside its own Suspense boundary (with the same line as its fallback), and `SaveShareControls` has its own boundary, which also ends an older flash on `/u`.
+- **Partial GitHub answers read as real zeros.** GitHub answers heavy queries for very active accounts with HTTP 200, the failed field null and an error beside it, and the client keeps that partial data (since v1.0.3). The known flags only caught a whole failed query. The review count is now unknown unless GitHub sent a number; a null `search` leaves merged PRs unknown; a null `user` leaves recognition unknown under its own flag (`recognition_known`), so the merged-PR count GitHub did send still counts and no score drops.
+- **Re-graded from Minor by its effect:** the plan card put a shortfall down to time even when the time list couldn't cover it. It now says what the moves add when time can't.
+
+**Deferred minors (in the ledger):** a stored Principal report lists nothing under "N pts left to earn"; two time items that are really one commit away (cadence with only the latest window empty, a second year of commits when only last year is empty); counts from partly read data read as complete; "turns three on" a day early on spans without a leap day; a signed-in viewer's two shifts after hydration (needs Shaan's account); the "GitHub didn't return" rows reaching the narrator; pins as a minutes' move for accounts with under three repositories; two spec inconsistencies; the site header's own sign-in button hiding while `/me` is pending.
+
+**Next:** PR, CI, merge, production smoke (including a share page with `/me` held), and a pause for Shaan before the tag.
+
+---
+
 ## 2026-12-01 — Claude (Opus 5.5) with Shaan — v1.0.19 released
 
 **Slice:** v1.0.19 closeout.

@@ -480,6 +480,13 @@ async def test_ingest_profile_populates_languages_readme_and_external_counts() -
     assert profile.external_reviews == 4
     assert profile.has_sponsors_listing is True
     assert profile.is_developer_program_member is True
+    # v1.1.0: the report header's name and avatar, from the user record.
+    assert profile.display_name == "The Octocat"
+    assert profile.avatar_url == "https://avatars.githubusercontent.com/u/583231?v=4"
+    # Both external queries answered, so their zeros would be real zeros.
+    assert profile.external_prs_known is True
+    assert profile.external_reviews_known is True
+    assert profile.recognition_known is True
 
 
 @pytest.mark.asyncio
@@ -923,6 +930,9 @@ async def test_ingest_profile_keeps_pr_count_when_review_query_hits_resource_lim
     assert profile.is_github_star is True
     # …and only the review count degraded to 0 rather than 500-ing the request.
     assert profile.external_reviews == 0
+    # v1.1.0: that 0 is recorded as unknown, so no "review a PR" move is offered.
+    assert profile.external_reviews_known is False
+    assert profile.external_prs_known is True
 
 
 @pytest.mark.asyncio
@@ -958,6 +968,106 @@ async def test_ingest_profile_keeps_review_count_when_pr_query_fails() -> None:
     assert profile.has_sponsors_listing is False
     # …but the independent review-count query still delivered.
     assert profile.external_reviews == 9
+    # v1.1.0: the PR half's zeros are recorded as unknown, recognition with them.
+    assert profile.external_prs_known is False
+    assert profile.recognition_known is False
+    assert profile.external_reviews_known is True
+
+
+def _partial(data: dict[str, object]) -> dict[str, object]:
+    """GitHub's usual failure shape for a heavy field: HTTP 200, the field null and
+    an error beside it. The client keeps partial data on purpose (v1.0.3)."""
+    return {
+        "data": data,
+        "errors": [
+            {
+                "type": "RESOURCE_LIMITS_EXCEEDED",
+                "message": "Resource limits for this query exceeded.",
+            }
+        ],
+    }
+
+
+def _mock_external_queries(external_prs: dict[str, object], reviews: dict[str, object]) -> None:
+    repos_payload = [_fake_repo("alpha-api", language="Python")]
+    _mock_user()
+    _mock_repos(repos_payload)
+    _mock_languages(repos_payload)
+    _mock_commits(repos_payload)
+    _mock_contents(repos_payload)
+    _mock_profile_readme()
+    respx.post("https://api.github.com/graphql").mock(
+        side_effect=graphql_router(
+            {
+                "PinnedRepos": _pinned_payload(),
+                "CommitActivity": _activity_payload(),
+                "ExternalPRs": external_prs,
+                "ExternalReviewCount": reviews,
+            }
+        )
+    )
+
+
+# v1.1.0: a zero GitHub didn't actually send is unknown, so the plan never
+# suggests a review or a merged PR that may already exist.
+@pytest.mark.parametrize(
+    "partial",
+    [
+        {"user": None},
+        {"user": {"contributionsCollection": None}},
+        {"user": {"contributionsCollection": {"pullRequestReviewContributions": None}}},
+    ],
+)
+@pytest.mark.asyncio
+@respx.mock
+async def test_a_partial_review_count_response_is_unknown_not_zero(
+    partial: dict[str, object],
+) -> None:
+    _mock_external_queries(_external_prs_payload(external_prs=3), _partial(partial))
+
+    async with GitHubClient(token="ghs_test") as gh:
+        profile = await ingest_profile("octocat", gh)
+
+    assert profile.external_reviews == 0
+    assert profile.external_reviews_known is False
+    assert profile.external_prs_known is True
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_a_null_merged_pr_search_is_unknown_not_zero() -> None:
+    """`search` carries the merged-PR count and organisations."""
+    data = dict(_external_prs_payload(external_prs=7)["data"])  # type: ignore[arg-type]
+    data["search"] = None
+    _mock_external_queries(_partial(data), _review_count_payload(2))
+
+    async with GitHubClient(token="ghs_test") as gh:
+        profile = await ingest_profile("octocat", gh)
+
+    assert profile.external_prs_merged == 0
+    assert profile.external_prs_known is False
+    # The recognition flags GitHub did send stand.
+    assert profile.recognition_known is True
+    assert profile.has_sponsors_listing is True
+    assert profile.external_reviews_known is True
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_a_null_user_leaves_recognition_unknown_and_keeps_the_merged_prs() -> None:
+    """`user` carries Stars, Sponsors and the Developer Program. The merged-PR
+    count GitHub did send still counts: dropping it would lower the score."""
+    data = dict(_external_prs_payload(external_prs=7)["data"])  # type: ignore[arg-type]
+    data["user"] = None
+    _mock_external_queries(_partial(data), _review_count_payload(2))
+
+    async with GitHubClient(token="ghs_test") as gh:
+        profile = await ingest_profile("octocat", gh)
+
+    assert profile.external_prs_merged == 7
+    assert profile.external_prs_known is True
+    assert profile.recognition_known is False
+    assert profile.has_sponsors_listing is False
 
 
 @pytest.mark.asyncio

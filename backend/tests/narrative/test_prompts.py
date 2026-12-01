@@ -1,7 +1,16 @@
 import json
 from datetime import UTC, datetime
 
-from app.models import Badge, Report, ScoreBreakdown, ScoreResult, TierInfo
+from app.models import (
+    Badge,
+    LevelUp,
+    Opportunity,
+    Report,
+    RouteStep,
+    ScoreBreakdown,
+    ScoreResult,
+    TierInfo,
+)
 from app.narrative.prompts import (
     MENTOR_FEW_SHOT,
     MENTOR_SYSTEM,
@@ -144,3 +153,25 @@ def test_few_shot_points_to_the_next_tier_match_their_totals() -> None:
         p = json.loads(shot["content"])
         seen[p["username"]] = (p["pts_to_next_tier"], p["next_tier"])
     assert seen == expected
+
+
+# --- v1.1.0: the level-up plan and the person's name stay out of the payload.
+def test_payload_carries_no_level_up_no_missed_moves_and_no_identity() -> None:
+    report = _report()
+    move = Opportunity(signal="bio", points=2, action="Add a bio to the profile", effort="minutes")
+    report.breakdown.recruiter_signal.missed = [move]
+    report.level_up = LevelUp(
+        target_tier="Senior Engineer",
+        pts_needed=5,
+        route=[RouteStep(bucket="recruiter_signal", opportunity=move)],
+        reaches_target=False,
+    )
+    report.display_name = "The Octocat"
+    report.avatar_url = "https://avatars.githubusercontent.com/u/583231?v=4"
+
+    payload = json.loads(build_messages("roast", report)[-1]["content"])
+
+    assert "level_up" not in payload
+    assert all("missed" not in bucket for bucket in payload["breakdown"].values())
+    assert "The Octocat" not in json.dumps(payload)
+    assert "avatars.githubusercontent.com" not in json.dumps(payload)
