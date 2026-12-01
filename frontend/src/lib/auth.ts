@@ -81,7 +81,12 @@ export async function signOut(): Promise<void> {
 // if it is a path on this site, and the callback redirects there.
 export function signIn(): void {
   if (typeof window !== "undefined") {
-    const here = window.location.pathname + window.location.search;
+    // `auth` is the previous attempt's outcome notice (?auth=failed): coming
+    // back to it after a successful sign-in would show the failure again.
+    const params = new URLSearchParams(window.location.search);
+    params.delete("auth");
+    const query = params.toString();
+    const here = window.location.pathname + (query ? `?${query}` : "");
     window.location.href = `${backendUrl("/auth/login")}?next=${encodeURIComponent(here)}`;
   }
 }
