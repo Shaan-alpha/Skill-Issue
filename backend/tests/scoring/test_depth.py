@@ -66,6 +66,26 @@ async def test_professional_tier_credits_licences_without_asking_github() -> Non
 
 
 @pytest.mark.asyncio
+async def test_professional_tier_records_that_licences_were_checked() -> None:
+    """An empty licensed list means "none licensed" only once they were checked;
+    the level-up route needs to tell that from "not looked at"."""
+    profile = _bare_profile()
+
+    await enrich_for_tier(profile, "Professional Developer", AsyncMock())
+
+    assert profile.licences_checked is True
+
+
+@pytest.mark.asyncio
+async def test_licences_stay_unchecked_below_professional() -> None:
+    profile = _bare_profile()
+
+    await enrich_for_tier(profile, "Entry-Level Engineer", AsyncMock())
+
+    assert profile.licences_checked is False
+
+
+@pytest.mark.asyncio
 async def test_licence_credit_covers_every_repo_not_only_the_top_ten() -> None:
     """Repo Quality divides licensed repos by every non-fork repo. Checking only
     the top ten made a majority unreachable past twenty repos."""

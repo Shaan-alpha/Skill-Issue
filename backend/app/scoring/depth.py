@@ -47,6 +47,7 @@ async def enrich_for_tier(profile: Profile, base_tier: TierName, gh: "GitHubClie
         profile.licensed_repos = [
             r.full_name for r in profile.repos if not r.is_fork and r.has_license
         ]
+        profile.licences_checked = True
     if _at_least(base_tier, "Staff Engineer"):
         # Public repos with 10+ commits last year, counted by ingestion.
         profile.cross_repo_contribution_count = profile.substantial_repo_count
