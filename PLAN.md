@@ -1187,6 +1187,8 @@ The narrative-mode CHECK constraint was a third drift in the same family — the
 
 **Goal:** Fix what the 2026-12-01 audit found broken or confusing on the report, history and share pages, each fix test-first. No new features.
 
+**Design spec:** [`docs/superpowers/specs/2026-12-01-v1.0.19-correctness-accessibility-design.md`](./docs/superpowers/specs/2026-12-01-v1.0.19-correctness-accessibility-design.md) · **Plan:** [`docs/superpowers/plans/2026-12-01-v1.0.19-correctness-accessibility.md`](./docs/superpowers/plans/2026-12-01-v1.0.19-correctness-accessibility.md)
+
 **Scope (audit IDs from `.audit/2026-12-01-ux-product-audit.md`):**
 - **F-19, scoring:** Consistency's 4-point "committed in each of the last 3 months" counts the current calendar month, so on the 1st every daily committer drops to 6/10 until their next commit, and the daily refresh writes those dips into saved history. **Ruling (Shaan, 2026-12-01): rolling 30-day windows**, a commit in each of the last three 30-day periods counted back from now. Report cache schema bump.
 - **F-01..F-03, tier bar:** the within-tier position reads as a second score ("Senior Engineer · 87/100" beside a score of 78; the share card's "27/100 within tier"; the narrator writes "sub-rank 27"); tier labels don't sit over their bands; the bar's caption runs together at 390 px. **Ruling (Shaan, 2026-12-01): points to the next tier**, e.g. "Senior Engineer · 2 pts to Staff Engineer" on the tier bar, "2 pts to Staff" on the score-ring chip and "2 pts to Staff Engineer" on the share card, "Top tier" at Principal; each ladder label sits under its own band; the narrator receives the points to the next tier instead of the sub-rank.
@@ -1195,6 +1197,7 @@ The narrative-mode CHECK constraint was a third drift in the same family — the
 - **F-09:** Shaan's public share link stopped resolving between 2026-10-14 and 2026-12-01; investigate with a read-only query (only a revoke, a re-share or a delete can do it).
 - **F-10, F-11:** `/me` shows only the first 20 saved analyses; a signed-out `/me` redirects home without a word.
 - **F-12, F-13, accessibility:** contrast (2.68:1), landmarks, headings, tap targets under 44 px, the tier bar's contradictory ARIA, and no reduced-motion support.
+- **F-20 (found by the design review):** every sign-in lands on the home page, because the OAuth callback always redirects to `/`; "Sign in to save this analysis" then makes people search the profile again. **Ruling (Shaan, 2026-12-01): return to the page sign-in started from**, same-site relative paths only.
 - **F-16, F-18 and E-2:** copy against PRODUCT_VISION's anti-patterns ("AI Synthesized", "GitHub Reputation Protocol"); "1 workflows"; the share-revalidate webhook counting redirects as success (from the v1.0.16 production findings).
 
 ---
