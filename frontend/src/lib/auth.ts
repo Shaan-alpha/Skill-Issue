@@ -87,6 +87,9 @@ export function signIn(): void {
     params.delete("auth");
     const query = params.toString();
     const here = window.location.pathname + (query ? `?${query}` : "");
+    // A full document navigation is the point: /auth/login is the backend's
+    // OAuth route, not a Next.js page, so router.push() can't reach it.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = `${backendUrl("/auth/login")}?next=${encodeURIComponent(here)}`;
   }
 }
