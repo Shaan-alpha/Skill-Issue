@@ -28,6 +28,15 @@ export function trackShareCardCopied(props: ShareCardCopiedProps): void {
   track("share_card_copied", props);
 }
 
+// v1.2.0: a report passed on from its Share menu, by how.
+export type ReportSharedProps = {
+  method: "copy" | "native" | "x" | "linkedin" | "card" | "badge";
+};
+
+export function trackReportShared(props: ReportSharedProps): void {
+  track("report_shared", props);
+}
+
 export type ModeToggledProps = {
   from: "roast" | "mentor";
   to: "roast" | "mentor";

@@ -20,6 +20,7 @@ import { Opportunity, Report, ScoreResult } from "@/types";
 import { pointsToNextChip } from "@/lib/tier";
 import { PositionBar } from "@/components/position-bar";
 import { ReportHeader } from "@/components/report-header";
+import { reportUrl } from "@/lib/share";
 import { LevelUpCard } from "@/components/level-up-card";
 import { BadgeRow } from "@/components/badge-row";
 import { SaveShareControls } from "@/components/save-share-controls";
@@ -203,6 +204,8 @@ interface ResultsViewProps {
   report: Report;
   username?: string;
   sharedNarrative?: boolean; // Task 25/26 — skip live SSE stream on share pages
+  // What the Share menu shares: the public report unless the page says otherwise.
+  shareUrl?: string;
   analysisId?: number | null;
   initialShareSlug?: string | null;
 }
@@ -210,6 +213,7 @@ interface ResultsViewProps {
 export function ResultsView({
   report,
   sharedNarrative,
+  shareUrl,
   analysisId,
   initialShareSlug,
 }: ResultsViewProps) {
@@ -282,7 +286,11 @@ export function ResultsView({
   return (
     <div className={`min-h-screen bg-background px-4 py-6 sm:px-6 sm:py-12${creator ? " creator-theme" : ""}`}>
       <main className="mx-auto max-w-6xl space-y-8 sm:space-y-12">
-        <ReportHeader report={report} creator={creator} />
+        <ReportHeader
+          report={report}
+          creator={creator}
+          shareUrl={shareUrl ?? reportUrl(report.username)}
+        />
 
         {/* Saving and sharing are for a signed-in viewer; a shared view has
             neither. Its own boundary: it reads the session, which suspends

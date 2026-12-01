@@ -13,6 +13,7 @@ vi.mock("@/components/narrative-card", () => ({
 
 const trackAnalyzeSubmitted = vi.fn();
 vi.mock("@/observability/events", () => ({
+  trackReportShared: vi.fn(),
   trackAnalyzeSubmitted: (...args: unknown[]) => trackAnalyzeSubmitted(...args),
   trackShareToggled: vi.fn(),
   trackShareCardCopied: vi.fn(),

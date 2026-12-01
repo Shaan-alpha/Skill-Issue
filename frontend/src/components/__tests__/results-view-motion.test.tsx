@@ -8,6 +8,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/auth", () => ({ useSession: () => null, signIn: vi.fn() }));
 vi.mock("@/components/narrative-card", () => ({ NarrativeCard: () => null }));
 vi.mock("@/observability/events", () => ({
+  trackReportShared: vi.fn(),
   trackAnalyzeSubmitted: vi.fn(),
   trackShareToggled: vi.fn(),
   trackSignInClicked: vi.fn(),

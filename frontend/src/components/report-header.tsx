@@ -1,17 +1,30 @@
 "use client";
 
-import { use } from "react";
+import { use, type ReactNode } from "react";
 import { io } from "next/cache";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { ShareMenu } from "@/components/share-menu";
 import { analyzedAgo } from "@/lib/time";
 import type { Report } from "@/types";
 
 // Whose report this is: their avatar, name and login, and how fresh it is.
 // Reports stored before v1.1.0 carry no name or avatar, so the login stands
 // in for the name and GitHub serves the avatar by login.
-export function ReportHeader({ report, creator }: { report: Report; creator: boolean }) {
+export function ReportHeader({
+  report,
+  creator,
+  shareUrl,
+  ownerItems,
+}: {
+  report: Report;
+  creator: boolean;
+  // The page's own address: the public report, or a shared snapshot.
+  shareUrl: string;
+  // The signed-in owner's Share-menu items (v1.2.0).
+  ownerItems?: ReactNode;
+}) {
   // The relative time is read at request time, never captured in a static
   // shell; it may still tick over between server render and hydration.
   use(io());
@@ -58,6 +71,9 @@ export function ReportHeader({ report, creator }: { report: Report; creator: boo
               CREATOR · SKILL ISSUE
             </Badge>
           )}
+          <ShareMenu report={report} url={shareUrl}>
+            {ownerItems}
+          </ShareMenu>
           <Link
             href={`https://github.com/${login}`}
             target="_blank"

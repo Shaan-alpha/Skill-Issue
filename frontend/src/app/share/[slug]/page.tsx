@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ResultsView } from "@/components/results-view";
 import { ShareAttribution } from "@/components/share-attribution";
 import { fetchSharedPayload } from "@/lib/og-card-data";
+import { snapshotUrl } from "@/lib/share";
 
 export const metadata = { robots: "noindex, nofollow" };
 
@@ -26,7 +27,12 @@ async function SharedContent({ params }: { params: Promise<{ slug: string }> }) 
           cardHref={`/u/${encodeURIComponent(data.report.username)}/card`}
         />
       </div>
-      <ResultsView report={data.report} username={data.report.username} sharedNarrative />
+      <ResultsView
+        report={data.report}
+        username={data.report.username}
+        sharedNarrative
+        shareUrl={snapshotUrl(slug)}
+      />
     </>
   );
 }

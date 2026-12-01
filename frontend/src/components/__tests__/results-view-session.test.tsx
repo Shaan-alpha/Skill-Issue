@@ -8,6 +8,7 @@ import type { Report } from "@/types";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/components/narrative-card", () => ({ NarrativeCard: () => null }));
 vi.mock("@/observability/events", () => ({
+  trackReportShared: vi.fn(),
   trackAnalyzeSubmitted: vi.fn(),
   trackShareToggled: vi.fn(),
   trackSignInClicked: vi.fn(),
