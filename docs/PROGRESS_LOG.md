@@ -19,6 +19,22 @@ Format:
 
 ---
 
+## 2026-12-01 — Claude (Opus 5.5) with Shaan — v1.0.18 released
+
+**Slice:** v1.0.18 closeout.
+
+**Done:**
+- **Tagged `v1.0.18` on `ffeb540`** (#162 and its follow-up #168) after Shaan's go-ahead; `release.yml` published the GitHub Release from `CHANGELOG [1.0.18]`.
+- **Production verified after each merge** (details in the entry below): `/health` 1.0.18, the main pages, OG images, security headers and the narrator; no runtime errors. Dependabot alerts: 12 → 2, both moderate and build-time (glob GHSA-qxr8-q827-836c, minimatch GHSA-g3hv-75wg-m249).
+- **Dependabot housekeeping:** #145, #154 and #156 closed as superseded by #162, #163 by #168. Dependabot reopened the majors as #164 (jest-dom 8), #165/#166 (Vitest 5.1) and #167 (framer-motion 14.14); they stay open for the unscheduled toolchain slices, as do #155 (Sentry 11), #157, #158, #160 and #161.
+- **Ruling for v1.0.19 (Shaan):** the tier bar, score-ring chip, share card and narrator input say the points to the next tier ("Senior Engineer · 2 pts to Staff Engineer"; "Top tier" at Principal) instead of the within-tier sub-rank. Recorded in PLAN.
+
+**Open:** the share-link question (F-09) waits on a PostHog lookup Shaan can run: `share_toggled` events since 2026-10-14 (a `private` row means a revoke, `public` a re-share; deletes aren't tracked).
+
+**Next:** v1.0.19: design doc, plan, then the fixes test-first.
+
+---
+
 ## 2026-12-01 — Claude (Opus 5.5) with Shaan — whole-project UX audit, roadmap, v1.0.18 security patch
 
 **Slice:** v1.0.18 (security patch). Before it, a whole-project audit from a UI/UX and an engineering angle, which also set the order of the next four slices.
