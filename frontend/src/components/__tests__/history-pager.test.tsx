@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { HistoryPager, lastPage, parsePage } from "../history-pager";
+import { HISTORY_MAX_PAGE, HistoryPager, lastPage, parsePage } from "../history-pager";
 
 // /me used to fetch page 1 only: a 21st saved analysis was unreachable.
 describe("parsePage", () => {
@@ -12,6 +12,17 @@ describe("parsePage", () => {
     for (const raw of [undefined, "", "abc", "0", "-3", "2.5", "1e3"]) {
       expect(parsePage(raw)).toBe(1);
     }
+  });
+});
+
+describe("parsePage on oversized values", () => {
+  // An 18-digit ?page= reached the backend, whose offset overflowed Postgres's
+  // int64: /me showed its error page. Pages stop at HISTORY_MAX_PAGE, and the
+  // page component then redirects anything past the end to the last page.
+  it("caps a page number at the ceiling", () => {
+    expect(parsePage("10001")).toBe(HISTORY_MAX_PAGE);
+    expect(parsePage("999999999999999999")).toBe(HISTORY_MAX_PAGE);
+    expect(parsePage("10000")).toBe(10000);
   });
 });
 

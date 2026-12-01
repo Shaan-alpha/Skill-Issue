@@ -1,14 +1,16 @@
 import Link from "next/link";
 
-// Matches the backend's page size for /me/analyses (routers/me.py).
+// Match the backend's page size and ceiling for /me/analyses (routers/me.py).
 export const HISTORY_PAGE_SIZE = 20;
+export const HISTORY_MAX_PAGE = 10_000;
 
 // A hand-edited ?page= lands on a real page: anything but a positive whole
-// number reads as page 1.
+// number reads as page 1, and a number past the ceiling reads as the ceiling
+// (the page then redirects to the last page that exists).
 export function parsePage(raw: string | undefined): number {
   if (!raw || !/^\d+$/.test(raw)) return 1;
   const page = Number(raw);
-  return page >= 1 ? page : 1;
+  return page >= 1 ? Math.min(page, HISTORY_MAX_PAGE) : 1;
 }
 
 export function lastPage(total: number, pageSize: number): number {
