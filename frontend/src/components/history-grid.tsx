@@ -4,8 +4,18 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HistoryCard } from "@/components/history-card";
 import type { SavedAnalysis } from "@/types";
+import { trackAnalysisDeleted } from "@/observability/events";
 
 const UNDO_WINDOW_MS = 5000;
+
+// What stops working with a deleted analysis (v1.2.0): its public link, and on
+// your own profile your README badge.
+function removedMessage(item: SavedAnalysis): string {
+  const parts = ["Analysis removed."];
+  if (item.is_public) parts.push("Its public link stops working.");
+  if (item.badge_enabled) parts.push("Your README badge turns off.");
+  return parts.join(" ");
+}
 
 export function HistoryGrid({ analyses }: { analyses: SavedAnalysis[] }) {
   const router = useRouter();
@@ -62,7 +72,10 @@ export function HistoryGrid({ analyses }: { analyses: SavedAnalysis[] }) {
       credentials: "include",
     })
       .then((r) => {
-        if (r.ok) return;
+        if (r.ok) {
+          trackAnalysisDeleted({ had_public_link: item.is_public, had_badge: item.badge_enabled });
+          return;
+        }
         restore(item);
         setNotice("Couldn't delete that analysis, so it's back in your history.");
       })
@@ -118,13 +131,13 @@ export function HistoryGrid({ analyses }: { analyses: SavedAnalysis[] }) {
       {pending && (
         <div
           role="status"
-          className="fixed inset-x-0 bottom-6 z-50 mx-auto flex w-fit items-center gap-3 rounded-full border border-border bg-card/90 px-4 py-2 text-sm shadow-lg backdrop-blur"
+          className="fixed inset-x-4 bottom-6 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-border bg-card/90 px-4 py-2 text-sm shadow-lg backdrop-blur"
         >
-          <span className="text-muted-foreground">Analysis removed</span>
+          <span className="text-muted-foreground">{removedMessage(pending)}</span>
           <button
             type="button"
             onClick={handleUndo}
-            className="relative tap-target font-medium text-accent hover:underline"
+            className="relative tap-target shrink-0 font-medium text-accent hover:underline"
           >
             Undo
           </button>

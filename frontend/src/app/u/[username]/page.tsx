@@ -3,13 +3,9 @@ import { notFound } from "next/navigation";
 import { ResultsView } from "@/components/results-view";
 import { NotAnIndividual } from "@/components/not-an-individual";
 import { RateLimited } from "@/components/rate-limited";
+import { fetchOwnAnalysis } from "@/lib/own-analysis";
 import { reportMetadata } from "@/lib/report-metadata";
 import { Report } from "@/types";
-
-interface AuthHints {
-  analysisId: number | null;
-  shareSlug: string | null;
-}
 
 // Backend returns 422 with { detail } when /users/{login} resolves to an
 // Organization (or other non-User type). We surface the message directly
@@ -73,36 +69,6 @@ async function getAnalysis(
   return { kind: "ok", report: (await res.json()) as Report };
 }
 
-async function loadAuthHints(
-  username: string,
-  cookieHeader: string,
-): Promise<AuthHints> {
-  if (!cookieHeader.includes("si_session")) {
-    return { analysisId: null, shareSlug: null };
-  }
-  try {
-    const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000";
-    const r = await fetch(
-      `${baseUrl}/me/analyses?sort=recent&page=1`,
-      { headers: { cookie: cookieHeader }, cache: "no-store" },
-    );
-    if (!r.ok) return { analysisId: null, shareSlug: null };
-    const body = (await r.json()) as {
-      analyses: Array<{ id: number; target_login: string; share_slug: string | null }>;
-    };
-    const needle = username.toLowerCase();
-    const match = body.analyses.find(
-      (a) => a.target_login.toLowerCase() === needle,
-    );
-    return {
-      analysisId: match?.id ?? null,
-      shareSlug: match?.share_slug ?? null,
-    };
-  } catch {
-    return { analysisId: null, shareSlug: null };
-  }
-}
-
 // The same shape as the card page's: params are request data, and this route
 // already renders dynamically (cookies, the analysis), so it adds no new
 // constraint under Cache Components.
@@ -136,22 +102,10 @@ export default async function AnalysisPage({
   }
 
   const { report } = result;
-  // Use the canonical login from the backend response, not the URL slug —
-  // GitHub logins are case-insensitive in URLs but the backend stores the
-  // canonical case (e.g. URL `/u/shaan-alpha`, stored target_login
-  // `Shaan-alpha`). Matching by the URL slug would miss the row and leave
-  // the share button disabled.
-  const { analysisId, shareSlug } = await loadAuthHints(
-    report.username,
-    cookieHeader,
-  );
+  // After the analysis, never beside it: for a signed-in viewer the analyze
+  // call is what saves the analysis, so on a first visit there is nothing to
+  // look up until it has answered.
+  const own = await fetchOwnAnalysis(report.username, cookieHeader);
 
-  return (
-    <ResultsView
-      report={report}
-      username={username}
-      analysisId={analysisId}
-      initialShareSlug={shareSlug}
-    />
-  );
+  return <ResultsView report={report} username={username} own={own} />;
 }

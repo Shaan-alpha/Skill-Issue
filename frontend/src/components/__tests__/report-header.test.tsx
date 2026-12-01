@@ -45,7 +45,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("ReportHeader", () => {
   it("says whose report it is, under which login, and when it was made", () => {
-    render(<ReportHeader report={report()} creator={false} />);
+    render(<ReportHeader shareUrl="https://skillissue.tech/u/octocat" report={report()} creator={false} />);
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Engineering report for The Octocat" }),
@@ -64,7 +64,7 @@ describe("ReportHeader", () => {
 
   it("falls back to the login and GitHub's avatar for a report from before v1.1.0", () => {
     render(
-      <ReportHeader report={report({ display_name: undefined, avatar_url: undefined })} creator={false} />,
+      <ReportHeader shareUrl="https://skillissue.tech/u/octocat" report={report({ display_name: undefined, avatar_url: undefined })} creator={false} />,
     );
 
     expect(
@@ -77,7 +77,7 @@ describe("ReportHeader", () => {
   });
 
   it("treats a blank display name as no name", () => {
-    render(<ReportHeader report={report({ display_name: "  " })} creator={false} />);
+    render(<ReportHeader shareUrl="https://skillissue.tech/u/octocat" report={report({ display_name: "  " })} creator={false} />);
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Engineering report for octocat" }),
@@ -85,10 +85,10 @@ describe("ReportHeader", () => {
   });
 
   it("keeps the creator badge for the creator's own report", () => {
-    const { rerender } = render(<ReportHeader report={report()} creator />);
+    const { rerender } = render(<ReportHeader shareUrl="https://skillissue.tech/u/octocat" report={report()} creator />);
     expect(screen.getByText("CREATOR · SKILL ISSUE")).toBeInTheDocument();
 
-    rerender(<ReportHeader report={report()} creator={false} />);
+    rerender(<ReportHeader shareUrl="https://skillissue.tech/u/octocat" report={report()} creator={false} />);
     expect(screen.queryByText("CREATOR · SKILL ISSUE")).not.toBeInTheDocument();
   });
 });

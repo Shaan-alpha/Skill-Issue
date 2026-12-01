@@ -1,40 +1,19 @@
 import Image from "next/image";
-import { Image as ImageIcon } from "lucide-react";
 
-export function ShareAttribution({
-  login,
-  avatarUrl,
-  cardHref,
-}: {
-  login: string;
-  avatarUrl: string | null;
-  cardHref?: string;
-}) {
+// Who shared a public link, above its report. A landmark of its own, since it sits
+// outside the report's <main>; passing it on is the Share menu's job (v1.2.0).
+export function ShareAttribution({ login, avatarUrl }: { login: string; avatarUrl: string | null }) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-        {avatarUrl ? (
-          <Image
-            src={avatarUrl}
-            alt=""
-            width={20}
-            height={20}
-            className="size-5 rounded-full"
-          />
-        ) : null}
-        <span>
-          Shared by <span className="text-foreground">@{login}</span>
-        </span>
-      </div>
-      {cardHref ? (
-        <a
-          href={cardHref}
-          className="relative tap-target inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1 text-xs font-medium hover:bg-card/80 transition-colors"
-        >
-          <ImageIcon className="size-3.5" aria-hidden="true" />
-          Share card
-        </a>
+    <aside
+      aria-label="Shared link"
+      className="inline-flex items-center gap-2 text-xs text-muted-foreground"
+    >
+      {avatarUrl ? (
+        <Image src={avatarUrl} alt="" width={20} height={20} className="size-5 rounded-full" />
       ) : null}
-    </div>
+      <span>
+        Shared by <span className="text-foreground">@{login}</span>
+      </span>
+    </aside>
   );
 }

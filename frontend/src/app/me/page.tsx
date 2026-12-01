@@ -66,7 +66,7 @@ export default async function MePage({
         <p className="mt-2 text-sm text-muted-foreground">
           {data.total} {data.total === 1 ? "analysis" : "analyses"} saved
         </p>
-        <nav className="mt-5 flex gap-2 text-xs">
+        <nav aria-label="Sort analyses" className="mt-5 flex gap-2 text-xs">
           {(["recent", "score_desc", "score_asc"] as const).map((s) => (
             <a
               key={s}

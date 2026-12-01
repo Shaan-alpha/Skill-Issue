@@ -1,12 +1,13 @@
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from app.db.models import Analysis, User
 from app.persistence.analyses import (
     AnalysisNotFound,
     get_analysis_by_slug,
+    get_badge_run,
     get_user_analysis_by_target,
     list_user_analyses,
     record_run,
@@ -29,6 +30,41 @@ async def test_upsert_insert_new_analysis(db):
     assert a.target_login == "octocat"
     assert a.target_github_id == 583231
     assert a.is_public is False
+
+
+async def test_a_new_analysis_has_its_badge_off(db):
+    u = await _user(db)
+    a = await upsert_analysis(db, user_id=u.id, target_login="octocat", target_github_id=583231)
+    assert a.badge_enabled is False
+
+
+async def test_the_badge_lookup_reads_its_index(db):
+    """The badge route has no rate limiter, so a lookup must not scan every
+    analysis: the partial index has to match the query's own `IS true`."""
+    u = await _user(db, login="octocat")
+    a = await upsert_analysis(db, user_id=u.id, target_login="octocat")
+    a.badge_enabled = True
+    await db.commit()
+
+    statements = []
+
+    def grab(_conn, _cursor, statement, parameters, _context, _executemany):
+        statements.append((statement, parameters))
+
+    engine = db.bind.sync_engine
+    event.listen(engine, "before_cursor_execute", grab)
+    try:
+        await get_badge_run(db, "OctoCat")
+    finally:
+        event.remove(engine, "before_cursor_execute", grab)
+    sql, params = statements[-1]
+
+    conn = await db.connection()
+    await conn.exec_driver_sql("SET LOCAL enable_seqscan = off")
+    rows = await conn.exec_driver_sql("EXPLAIN " + sql, params)
+    plan = " ".join(row[0] for row in rows)
+
+    assert "idx_analyses_badge_target" in plan
 
 
 async def test_upsert_returns_existing_on_same_user_target(db):
@@ -67,13 +103,39 @@ async def test_set_share_slug_marks_public_and_returns_slug(db):
     assert refreshed.share_slug == slug
 
 
-async def test_set_share_slug_resharing_rotates_slug(db):
+# v1.2.0 (F-09): a link revoked by mistake comes back. Revoking only makes it
+# private; creating it again makes the same address public again.
+async def test_creating_a_revoked_link_again_restores_the_same_slug(db):
     u = await _user(db)
     a = await upsert_analysis(db, user_id=u.id, target_login="t")
     s1 = await set_share_slug(db, analysis_id=a.id, owner_id=u.id)
     await revoke_share_slug(db, analysis_id=a.id, owner_id=u.id)
     s2 = await set_share_slug(db, analysis_id=a.id, owner_id=u.id)
-    assert s1 != s2
+    assert s2 == s1
+    refreshed = await db.scalar(select(Analysis).where(Analysis.id == a.id))
+    assert refreshed.is_public is True
+
+
+async def test_revoking_keeps_the_slug_but_hides_the_link(db):
+    u = await _user(db)
+    a = await upsert_analysis(db, user_id=u.id, target_login="t")
+    slug = await set_share_slug(db, analysis_id=a.id, owner_id=u.id)
+    await revoke_share_slug(db, analysis_id=a.id, owner_id=u.id)
+    refreshed = await db.scalar(select(Analysis).where(Analysis.id == a.id))
+    assert refreshed.share_slug == slug
+    assert refreshed.is_public is False
+    assert await get_analysis_by_slug(db, slug) is None
+
+
+async def test_revoking_a_private_link_returns_nothing(db):
+    """Nothing to clear from the share page's cache, and the slug stays."""
+    u = await _user(db)
+    a = await upsert_analysis(db, user_id=u.id, target_login="t")
+    slug = await set_share_slug(db, analysis_id=a.id, owner_id=u.id)
+    assert await revoke_share_slug(db, analysis_id=a.id, owner_id=u.id) == slug
+    assert await revoke_share_slug(db, analysis_id=a.id, owner_id=u.id) == ""
+    refreshed = await db.scalar(select(Analysis).where(Analysis.id == a.id))
+    assert refreshed.share_slug == slug
 
 
 async def test_set_share_slug_wrong_owner_raises(db):

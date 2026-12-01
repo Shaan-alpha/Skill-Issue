@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { LazyMotion, domAnimation } from "framer-motion";
 import { describe, expect, it, vi } from "vitest";
 
@@ -8,6 +8,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/auth", () => ({ useSession: () => null, signIn: vi.fn() }));
 vi.mock("@/components/narrative-card", () => ({ NarrativeCard: () => null }));
 vi.mock("@/observability/events", () => ({
+  trackReportShared: vi.fn(),
   trackAnalyzeSubmitted: vi.fn(),
   trackShareToggled: vi.fn(),
   trackSignInClicked: vi.fn(),
@@ -52,7 +53,7 @@ const report: Report = {
 function renderReport() {
   render(
     <LazyMotion features={domAnimation}>
-      <ResultsView report={report} username="octocat" analysisId={null} initialShareSlug={null} />
+      <ResultsView report={report} username="octocat" own={null} />
     </LazyMotion>,
   );
 }
@@ -117,7 +118,7 @@ describe("level-up card", () => {
   it("offers a signed-out visitor sign-in, but never on a shared view", () => {
     const { unmount } = render(
       <LazyMotion features={domAnimation}>
-        <ResultsView report={report} username="octocat" analysisId={null} initialShareSlug={null} />
+        <ResultsView report={report} username="octocat" own={null} />
       </LazyMotion>,
     );
     expect(screen.getByText("Sign in to save this report and see it change")).toBeInTheDocument();
@@ -158,7 +159,7 @@ describe("not yet rows", () => {
   function renderWithMissed() {
     render(
       <LazyMotion features={domAnimation}>
-        <ResultsView report={withMissed} username="octocat" analysisId={null} initialShareSlug={null} />
+        <ResultsView report={withMissed} username="octocat" own={null} />
       </LazyMotion>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Why 14 of 30 points in Repo Quality" }));
@@ -205,5 +206,42 @@ describe("report order", () => {
     expect(matrix.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The top of the report no longer holds a second search box.
     expect(screen.getAllByRole("textbox", { name: "GitHub username" })).toHaveLength(1);
+  });
+});
+
+describe("share menu", () => {
+  it("offers a signed-out visitor a Share button in the header", () => {
+    renderReport();
+
+    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+  });
+
+  // axe's "region": a menu portaled to <body> is content outside every landmark.
+  it("opens the menu inside the report's main landmark", () => {
+    renderReport();
+
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+
+    expect(screen.getByRole("main")).toContainElement(screen.getByRole("menu"));
+  });
+
+  it("copies the snapshot's own address on a shared view", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(
+      <LazyMotion features={domAnimation}>
+        <ResultsView
+          report={report}
+          username="octocat"
+          sharedNarrative
+          shareUrl="https://skillissue.tech/share/abc123def456"
+        />
+      </LazyMotion>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Copy link" })));
+
+    expect(writeText).toHaveBeenCalledWith("https://skillissue.tech/share/abc123def456");
   });
 });

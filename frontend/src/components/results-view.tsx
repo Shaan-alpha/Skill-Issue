@@ -16,10 +16,12 @@ import dynamic from "next/dynamic";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress, ProgressLabel } from "@/components/ui/progress";
 import { SearchBar } from "@/components/search-bar";
-import { Opportunity, Report, ScoreResult } from "@/types";
+import { Opportunity, OwnAnalysis, Report, ScoreResult } from "@/types";
 import { pointsToNextChip } from "@/lib/tier";
 import { PositionBar } from "@/components/position-bar";
 import { ReportHeader } from "@/components/report-header";
+import { PopupContainerContext } from "@/components/share-menu";
+import { reportUrl } from "@/lib/share";
 import { LevelUpCard } from "@/components/level-up-card";
 import { BadgeRow } from "@/components/badge-row";
 import { SaveShareControls } from "@/components/save-share-controls";
@@ -203,15 +205,16 @@ interface ResultsViewProps {
   report: Report;
   username?: string;
   sharedNarrative?: boolean; // Task 25/26 — skip live SSE stream on share pages
-  analysisId?: number | null;
-  initialShareSlug?: string | null;
+  // What the Share menu shares: the public report unless the page says otherwise.
+  shareUrl?: string;
+  own?: OwnAnalysis | null;
 }
 
 export function ResultsView({
   report,
   sharedNarrative,
-  analysisId,
-  initialShareSlug,
+  shareUrl,
+  own,
 }: ResultsViewProps) {
   // `cacheComponents: true` makes Next 16 hide this route behind
   // React's <Activity> rather than unmounting it, and every effect re-runs on
@@ -220,6 +223,8 @@ export function ResultsView({
   // keying on the report identity reports once per analysis — a genuinely new
   // report (different user or a refreshed run) still fires.
   const reportedRef = useRef<string | null>(null);
+  // The Share menu opens here, inside <main>, not in <body>.
+  const popups = useRef<HTMLDivElement>(null);
   // Framer's reducedMotion="user" skips transforms and layout, not the
   // ring's strokeDashoffset sweep: with reduced motion the ring starts at the
   // score instead of sweeping to it.
@@ -236,7 +241,6 @@ export function ResultsView({
     });
   }, [report]);
 
-  const canonicalUsername = report.username;
   const creator = isCreator(report.username);
   const searchHeadingId = useId();
   const { breakdown } = report;
@@ -282,19 +286,25 @@ export function ResultsView({
   return (
     <div className={`min-h-screen bg-background px-4 py-6 sm:px-6 sm:py-12${creator ? " creator-theme" : ""}`}>
       <main className="mx-auto max-w-6xl space-y-8 sm:space-y-12">
-        <ReportHeader report={report} creator={creator} />
+        {/* First and `contents`: the slot draws no box and is never the last
+            child, so space-y's gaps don't move when the menu opens. */}
+        <div ref={popups} className="contents" />
+        <PopupContainerContext value={popups}>
+          <ReportHeader
+            report={report}
+            creator={creator}
+            shareUrl={shareUrl ?? reportUrl(report.username)}
+            own={sharedNarrative ? null : own}
+          />
+        </PopupContainerContext>
 
-        {/* Saving and sharing are for a signed-in viewer; a shared view has
-            neither. Its own boundary: it reads the session, which suspends
-            right after hydration while /me is in flight, and the report must
-            not go with it. */}
+        {/* "Saved to your history", for a signed-in viewer; a shared view has
+            none. Its own boundary: it reads the session, which suspends right
+            after hydration while /me is in flight, and the report must not go
+            with it. */}
         {!sharedNarrative && (
           <Suspense fallback={null}>
-            <SaveShareControls
-              analysisId={analysisId ?? null}
-              initialShareSlug={initialShareSlug ?? null}
-              username={canonicalUsername}
-            />
+            <SaveShareControls />
           </Suspense>
         )}
 

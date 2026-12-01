@@ -97,6 +97,7 @@ export interface SavedAnalysis {
   target_login: string;
   is_public: boolean;
   share_slug: string | null;
+  badge_enabled: boolean;
   latest_run: {
     total_score: number;
     tier_name: string;
@@ -108,6 +109,15 @@ export interface MeAnalysesResponse {
   analyses: SavedAnalysis[];
   page: number;
   total: number;
+}
+
+// The signed-in viewer's saved analysis of the profile on screen (v1.2.0).
+// A public link is live when `isPublic`; a revoked one keeps its slug.
+export interface OwnAnalysis {
+  id: number;
+  isPublic: boolean;
+  shareSlug: string | null;
+  badgeEnabled: boolean;
 }
 
 export interface ShareResponse {

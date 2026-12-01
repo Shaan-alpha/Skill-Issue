@@ -4,8 +4,13 @@ import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/observability/events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/observability/events")>()),
+  trackAnalysisDeleted: vi.fn(),
+}));
 
 import { HistoryGrid } from "../history-grid";
+import { trackAnalysisDeleted } from "@/observability/events";
 import type { SavedAnalysis } from "@/types";
 
 function analysis(id: number, login: string): SavedAnalysis {
@@ -14,6 +19,7 @@ function analysis(id: number, login: string): SavedAnalysis {
     target_login: login,
     is_public: false,
     share_slug: null,
+    badge_enabled: false,
     latest_run: {
       total_score: 73,
       tier_name: "Senior Engineer",
@@ -191,5 +197,61 @@ describe("HistoryGrid delete failures", () => {
 
     expect(screen.getByText(/nothing was deleted/i)).toBeInTheDocument();
     expect(screen.getByText("@octocat")).toBeInTheDocument();
+  });
+});
+
+// v1.2.0: deleting an analysis says what stops working with it (F-09), and the
+// delete is recorded so a dead link can be traced.
+describe("HistoryGrid deletes", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(trackAnalysisDeleted).mockClear();
+    global.fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  function remove(overrides: Partial<SavedAnalysis>) {
+    render(<HistoryGrid analyses={[{ ...analysis(1, "octocat"), ...overrides }]} />);
+    fireEvent.click(screen.getByRole("button", { name: /delete @octocat/i }));
+  }
+
+  it("says a public analysis's link stops working", () => {
+    remove({ is_public: true, share_slug: "abc123def456" });
+
+    expect(screen.getByText("Analysis removed. Its public link stops working.")).toBeInTheDocument();
+  });
+
+  it("says a README badge turns off with it", () => {
+    remove({ badge_enabled: true });
+
+    expect(screen.getByText(/Your README badge turns off\./)).toBeInTheDocument();
+  });
+
+  it("says only that a private analysis is removed", () => {
+    remove({});
+
+    expect(screen.getByText("Analysis removed.")).toBeInTheDocument();
+  });
+
+  it("records the delete once it commits", async () => {
+    remove({ is_public: true, share_slug: "abc123def456" });
+
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+
+    expect(trackAnalysisDeleted).toHaveBeenCalledTimes(1);
+    expect(trackAnalysisDeleted).toHaveBeenCalledWith({ had_public_link: true, had_badge: false });
+  });
+
+  it("records nothing on Undo", async () => {
+    remove({ is_public: true, share_slug: "abc123def456" });
+    fireEvent.click(screen.getByRole("button", { name: /undo/i }));
+
+    await act(async () => {
+      vi.advanceTimersByTime(6000);
+    });
+
+    expect(trackAnalysisDeleted).not.toHaveBeenCalled();
   });
 });

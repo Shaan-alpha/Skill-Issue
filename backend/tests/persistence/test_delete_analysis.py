@@ -9,6 +9,7 @@ from app.persistence.analyses import (
     AnalysisNotFound,
     delete_analysis,
     record_run,
+    revoke_share_slug,
     set_share_slug,
     upsert_analysis,
 )
@@ -66,6 +67,16 @@ async def test_delete_returns_slug_when_public(db):
     removed = await delete_analysis(db, analysis_id=a.id, owner_id=user.id)
 
     assert removed == slug
+
+
+async def test_deleting_a_revoked_link_has_no_cached_page_to_clear(db):
+    """v1.2.0: a revoked link keeps its slug, but its page already 404s."""
+    user = await _make_user(db, github_id=3, login="owner3")
+    a = await upsert_analysis(db, user_id=user.id, target_login="torvalds")
+    await set_share_slug(db, analysis_id=a.id, owner_id=user.id)
+    await revoke_share_slug(db, analysis_id=a.id, owner_id=user.id)
+
+    assert await delete_analysis(db, analysis_id=a.id, owner_id=user.id) is None
 
 
 async def test_delete_rejects_non_owner(db):

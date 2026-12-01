@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 
 from app.auth.dependencies import require_user
 from app.db.models import Analysis, User
 from app.db.session import DbSession
-from app.persistence.analyses import list_user_analyses
+from app.persistence.analyses import get_user_analysis_by_target, list_user_analyses
 
 router = APIRouter(tags=["me"])
 
@@ -48,10 +48,7 @@ async def my_analyses(
     for a, run in rows:
         serialised.append(
             {
-                "id": a.id,
-                "target_login": a.target_login,
-                "is_public": a.is_public,
-                "share_slug": a.share_slug,
+                **_sharing(a),
                 "latest_run": None
                 if run is None
                 else {
@@ -62,3 +59,31 @@ async def my_analyses(
             }
         )
     return {"analyses": serialised, "page": page, "total": total}
+
+
+@router.get("/me/analyses/by-target/{login}")
+async def my_analysis_of(
+    login: str,
+    db: DbSession,
+    user: Annotated[User, Depends(require_user)],
+) -> dict[str, Any]:
+    """The signed-in user's saved analysis of one profile (v1.2.0).
+
+    The report page asks this directly: scanning the first page of
+    /me/analyses missed the analysis past someone's 20 most recent.
+    """
+    a = await get_user_analysis_by_target(db, user_id=user.id, target_login=login)
+    if a is None:
+        raise HTTPException(status_code=404, detail={"error": "not_found"})
+    return _sharing(a)
+
+
+def _sharing(a: Analysis) -> dict[str, Any]:
+    """A saved analysis and how it is shared: its public link and its badge."""
+    return {
+        "id": a.id,
+        "target_login": a.target_login,
+        "is_public": a.is_public,
+        "share_slug": a.share_slug,
+        "badge_enabled": a.badge_enabled,
+    }

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Literal
 
 import httpx
@@ -10,6 +12,7 @@ from fastapi import HTTPException
 
 from app.cron.tokens import TokenSource, resolve_token_for_analysis
 from app.persistence.refresh import iter_stale_analyses
+from app.settings import settings
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -26,6 +29,7 @@ Status = Literal[
     "not_found",
     "org_detected",
     "rate_limited",
+    "timed_out",
     "unexpected_error",
 ]
 
@@ -154,11 +158,16 @@ def _classify(exc: BaseException) -> Status:
 async def run_refresh_chunk(
     db: AsyncSession,
     *,
-    limit: int = 25,
+    limit: int = 500,
     deadline_seconds: float = 240,
     now: Callable[[], float] | None = None,
 ) -> RefreshChunkSummary:
-    """Process up to `limit` stale analyses; commit DB session at the end.
+    """Refresh up to `limit` stale analyses, committing each one as it lands.
+
+    The deadline is the real bound (v1.2.0): `limit` is only a safety cap, so a
+    run refreshes as many as fit instead of a fixed 25. Committing per row means
+    a run cut short keeps what it finished, and no owner's row stays locked for
+    the whole run (badge owners and own profiles go first).
 
     `now` is injectable for tests — defaults to time.monotonic.
     """
@@ -173,26 +182,45 @@ async def run_refresh_chunk(
             summary.deadline_reached = True
             break
 
+        # Plain values: a row that fails to save rolls back its savepoint,
+        # which expires that row's ORM object.
+        analysis_id, target, owner_id = analysis.id, analysis.target_login, analysis.user_id
         summary.processed += 1
         token, source = await _resolve_token(db, analysis)
         iter_start = clock()
+
+        outcome = partial(
+            RefreshOutcome,
+            analysis_id=analysis_id,
+            target_login=target,
+            owner_user_id=owner_id,
+            token_source=source,
+        )
+
+        # A live analysis's time limit, cut to what is left of the run: a slow
+        # row is skipped rather than the reason the function is killed.
+        row_seconds = min(
+            settings.analyze_ingest_deadline_seconds,
+            deadline_seconds - (iter_start - started),
+        )
         # Isolate every per-row failure; cancellation propagates, and a rate
         # limit is the only failure that ends the chunk.
         try:
-            report = await _fetch_report(analysis.target_login, token=token)
+            report = await asyncio.wait_for(
+                _fetch_report(target, token=token), timeout=max(row_seconds, 0)
+            )
+        except TimeoutError:
+            summary.outcomes.append(
+                outcome(status="timed_out", duration_ms=int((clock() - iter_start) * 1000))
+            )
+            summary.skipped += 1
+            logger.warning("cron refresh timed out target=%s analysis_id=%d", target, analysis_id)
+            continue
         except Exception as exc:
             outcome_status = _classify(exc)
             duration_ms = int((clock() - iter_start) * 1000)
             summary.outcomes.append(
-                RefreshOutcome(
-                    analysis_id=analysis.id,
-                    target_login=analysis.target_login,
-                    owner_user_id=analysis.user_id,
-                    token_source=source,
-                    status=outcome_status,
-                    duration_ms=duration_ms,
-                    error=str(exc)[:200],
-                )
+                outcome(status=outcome_status, duration_ms=duration_ms, error=str(exc)[:200])
             )
             if outcome_status == "rate_limited":
                 summary.rate_limited += 1
@@ -201,45 +229,28 @@ async def run_refresh_chunk(
             summary.skipped += 1
             logger.warning(
                 "cron refresh skipped target=%s analysis_id=%d status=%s",
-                analysis.target_login,
-                analysis.id,
+                target,
+                analysis_id,
                 outcome_status,
             )
             continue
 
         duration_ms = int((clock() - iter_start) * 1000)
         try:
-            await _record_run(db, analysis, report, duration_ms=duration_ms)
+            async with db.begin_nested():
+                await _record_run(db, analysis, report, duration_ms=duration_ms)
+            await db.commit()
         except Exception:
-            logger.exception(
-                "cron record_run failed for analysis_id=%d — committing what's done",
-                analysis.id,
-            )
+            logger.exception("cron record_run failed for analysis_id=%d", analysis_id)
             summary.outcomes.append(
-                RefreshOutcome(
-                    analysis_id=analysis.id,
-                    target_login=analysis.target_login,
-                    owner_user_id=analysis.user_id,
-                    token_source=source,
-                    status="unexpected_error",
-                    duration_ms=duration_ms,
-                    error="record_run failed",
+                outcome(
+                    status="unexpected_error", duration_ms=duration_ms, error="record_run failed"
                 )
             )
             summary.skipped += 1
             continue
 
         summary.succeeded += 1
-        summary.outcomes.append(
-            RefreshOutcome(
-                analysis_id=analysis.id,
-                target_login=analysis.target_login,
-                owner_user_id=analysis.user_id,
-                token_source=source,
-                status="succeeded",
-                duration_ms=duration_ms,
-            )
-        )
+        summary.outcomes.append(outcome(status="succeeded", duration_ms=duration_ms))
 
-    await db.commit()
     return summary

@@ -13,7 +13,9 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
+    false,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -84,6 +86,10 @@ class Analysis(Base):
     target_github_id: Mapped[int | None] = mapped_column(BigInteger)
     is_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     share_slug: Mapped[str | None] = mapped_column(Text, unique=True)
+    # v1.2.0: the README badge shows this analysis only while its owner has it on.
+    badge_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     latest_run_id: Mapped[int | None] = mapped_column(
         BigInteger,
         ForeignKey(
@@ -112,6 +118,14 @@ class Analysis(Base):
         UniqueConstraint("user_id", "target_login", name="uq_analyses_user_target"),
         Index("idx_analyses_user_id", "user_id"),
         Index("idx_analyses_target_login", "target_login"),
+        # The README badge's lookup (v1.2.0), on a route with no rate limiter.
+        # Only rows with a badge on; the predicate must match the query's own
+        # `IS true`, or Postgres won't use it.
+        Index(
+            "idx_analyses_badge_target",
+            text("lower(target_login)"),
+            postgresql_where=text("badge_enabled IS TRUE"),
+        ),
     )
 
 

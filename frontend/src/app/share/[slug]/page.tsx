@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ResultsView } from "@/components/results-view";
 import { ShareAttribution } from "@/components/share-attribution";
 import { fetchSharedPayload } from "@/lib/og-card-data";
+import { snapshotUrl } from "@/lib/share";
 
 export const metadata = { robots: "noindex, nofollow" };
 
@@ -20,20 +21,23 @@ async function SharedContent({ params }: { params: Promise<{ slug: string }> }) 
   return (
     <>
       <div className="mb-6">
-        <ShareAttribution
-          login={data.owner.login}
-          avatarUrl={data.owner.avatar_url}
-          cardHref={`/u/${encodeURIComponent(data.report.username)}/card`}
-        />
+        <ShareAttribution login={data.owner.login} avatarUrl={data.owner.avatar_url} />
       </div>
-      <ResultsView report={data.report} username={data.report.username} sharedNarrative />
+      <ResultsView
+        report={data.report}
+        username={data.report.username}
+        sharedNarrative
+        shareUrl={snapshotUrl(slug)}
+      />
     </>
   );
 }
 
+// A screen tall, like the report it stands in for: shorter, the site footer
+// painted inside the viewport and jumped away when the snapshot streamed in.
 function SharedSkeleton() {
   return (
-    <div className="space-y-6" aria-hidden="true">
+    <div className="min-h-screen space-y-6" aria-hidden="true">
       <div className="h-12 w-64 rounded-lg bg-white/5" />
       <div className="h-96 rounded-2xl bg-white/5" />
     </div>

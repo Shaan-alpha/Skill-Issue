@@ -1,17 +1,35 @@
 "use client";
 
-import { use } from "react";
+import { Suspense, lazy, use } from "react";
 import { io } from "next/cache";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { ShareMenu } from "@/components/share-menu";
 import { analyzedAgo } from "@/lib/time";
-import type { Report } from "@/types";
+import type { OwnAnalysis, Report } from "@/types";
+
+// Only a signed-in viewer with a saved analysis of this profile gets the
+// owner's part and its dialogs; nobody else downloads them.
+const OwnerShare = lazy(() =>
+  import("@/components/owner-share").then((m) => ({ default: m.OwnerShare })),
+);
 
 // Whose report this is: their avatar, name and login, and how fresh it is.
 // Reports stored before v1.1.0 carry no name or avatar, so the login stands
 // in for the name and GitHub serves the avatar by login.
-export function ReportHeader({ report, creator }: { report: Report; creator: boolean }) {
+export function ReportHeader({
+  report,
+  creator,
+  shareUrl,
+  own,
+}: {
+  report: Report;
+  creator: boolean;
+  // The page's own address: the report, or a public link's /share/ page.
+  shareUrl: string;
+  own?: OwnAnalysis | null;
+}) {
   // The relative time is read at request time, never captured in a static
   // shell; it may still tick over between server render and hydration.
   use(io());
@@ -57,6 +75,15 @@ export function ReportHeader({ report, creator }: { report: Report; creator: boo
             <Badge className="max-w-full shrink truncate border-accent/40 bg-accent/10 font-mono text-xs text-accent">
               CREATOR · SKILL ISSUE
             </Badge>
+          )}
+          {own ? (
+            // The owner's part reads the session; until it answers the plain
+            // menu stands in, so the report never waits on it.
+            <Suspense fallback={<ShareMenu report={report} url={shareUrl} />}>
+              <OwnerShare report={report} url={shareUrl} own={own} />
+            </Suspense>
+          ) : (
+            <ShareMenu report={report} url={shareUrl} />
           )}
           <Link
             href={`https://github.com/${login}`}

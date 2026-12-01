@@ -106,3 +106,99 @@ async def test_me_analyses_rejects_a_page_past_the_ceiling(db, monkeypatch):
     assert huge.status_code == 422
     assert ceiling.status_code == 200
     assert ceiling.json()["analyses"] == []
+
+
+# --- v1.2.0: the report page looks up your own analysis of a profile directly.
+# Scanning page 1 of /me/analyses missed it past your 20 most recent.
+
+
+async def _saved(db, user, target: str, *, score: int = 10):
+    a = await upsert_analysis(db, user_id=user.id, target_login=target)
+    await record_run(
+        db,
+        analysis_id=a.id,
+        report_json={},
+        total_score=score,
+        tier_name="X",
+        scores_hash="h",
+        started_at=datetime.now(UTC),
+        completed_at=datetime.now(UTC),
+        latency_ms=1,
+    )
+    return a
+
+
+async def _get(db, sid: str | None, path: str):
+    from app.db.session import get_db
+
+    async def _o():
+        yield db
+
+    app.dependency_overrides[get_db] = _o
+    try:
+        async with await _client() as ac:
+            if sid:
+                ac.cookies.set("si_session", sid)
+            return await ac.get(path)
+    finally:
+        app.dependency_overrides.clear()
+
+
+async def test_by_target_finds_your_analysis_in_any_case(db, monkeypatch):
+    sid = await _setup_signed_in(db, monkeypatch)
+    user = await db.scalar(select(User).where(User.github_login == "alice"))
+    a = await _saved(db, user, "Octocat")
+    await db.commit()
+
+    r = await _get(db, sid, "/me/analyses/by-target/octocat")
+
+    assert r.status_code == 200
+    assert r.json() == {
+        "id": a.id,
+        "target_login": "Octocat",
+        "is_public": False,
+        "share_slug": None,
+        "badge_enabled": False,
+    }
+
+
+async def test_by_target_finds_an_analysis_past_the_first_page(db, monkeypatch):
+    sid = await _setup_signed_in(db, monkeypatch)
+    user = await db.scalar(select(User).where(User.github_login == "alice"))
+    oldest = await _saved(db, user, "t00")
+    for i in range(1, 25):
+        await _saved(db, user, f"t{i:02d}")
+    await db.commit()
+
+    first_page = await _get(db, sid, "/me/analyses?page=1")
+    found = await _get(db, sid, "/me/analyses/by-target/t00")
+
+    assert "t00" not in {a["target_login"] for a in first_page.json()["analyses"]}
+    assert found.status_code == 200
+    assert found.json()["id"] == oldest.id
+
+
+async def test_by_target_for_a_profile_you_never_saved_is_404(db, monkeypatch):
+    sid = await _setup_signed_in(db, monkeypatch)
+
+    r = await _get(db, sid, "/me/analyses/by-target/nobody")
+
+    assert r.status_code == 404
+    assert r.json()["error"] == "not_found"
+
+
+async def test_by_target_needs_a_session(db):
+    r = await _get(db, None, "/me/analyses/by-target/octocat")
+
+    assert r.status_code == 401
+
+
+async def test_me_analyses_items_carry_badge_enabled(db, monkeypatch):
+    sid = await _setup_signed_in(db, monkeypatch)
+    user = await db.scalar(select(User).where(User.github_login == "alice"))
+    await _saved(db, user, "alice")
+    await db.commit()
+
+    r = await _get(db, sid, "/me/analyses")
+
+    assert r.json()["analyses"][0]["badge_enabled"] is False

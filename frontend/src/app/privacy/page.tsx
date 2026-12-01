@@ -10,7 +10,7 @@ const EMAIL = "shaansatsangi.cse@gmail.com";
 
 export default function PrivacyPage() {
   return (
-    <LegalProse title="Privacy Policy" lastUpdated="2026-10-14">
+    <LegalProse title="Privacy Policy" lastUpdated="2026-12-02">
       <p>
         Skill Issue is operated by Shaan Satsangi (&ldquo;we&rdquo;). This policy explains, in plain
         language, what we collect, why, and the choices you have. We collect as little as we need to
@@ -27,6 +27,13 @@ export default function PrivacyPage() {
           <li>
             <strong className="text-foreground">Analyses and history.</strong> When signed in, the
             analyses you run are saved to your history until you delete them.
+          </li>
+          <li>
+            <strong className="text-foreground">Your README badge (if you turn it on).</strong> While
+            it is on, skillissue.tech/badge/&lt;your-login&gt;.svg shows anyone your tier and score,
+            and that you use Skill Issue. Turn it off from the Share menu on your own report, or by
+            deleting your saved analysis of your own profile; it can take about 15 minutes to stop
+            showing everywhere.
           </li>
           <li>
             <strong className="text-foreground">IP address.</strong> Used transiently to rate-limit

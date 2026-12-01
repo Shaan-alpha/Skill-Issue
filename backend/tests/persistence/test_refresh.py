@@ -67,3 +67,25 @@ async def test_respects_limit(db):
 
     rows = await iter_stale_analyses(db, limit=3)
     assert len(rows) == 3
+
+
+async def test_badge_owners_come_first_then_own_profiles(db):
+    """v1.2.0: live README badges refresh first, then people's own profiles,
+    then the rest oldest-first, so a badge never waits behind a backlog."""
+    alice = await _user(db, "alice")
+    bob = await _user(db, "bob")
+    now = datetime.now(UTC)
+    old_other = await _persisted(
+        db, user_id=alice.id, target="octocat", completed_at=now - timedelta(days=10)
+    )
+    own = await _persisted(db, user_id=bob.id, target="Bob", completed_at=now - timedelta(days=3))
+    badge_on = await _persisted(
+        db, user_id=alice.id, target="alice", completed_at=now - timedelta(days=2)
+    )
+    badge_on.badge_enabled = True
+    never_run = await _persisted(db, user_id=alice.id, target="torvalds", completed_at=None)
+    await db.commit()
+
+    rows = await iter_stale_analyses(db, limit=10)
+
+    assert [r.id for r in rows] == [badge_on.id, own.id, never_run.id, old_other.id]

@@ -19,6 +19,62 @@ Format:
 
 ---
 
+## 2026-12-02 — Claude (Opus 5.5) with Shaan — v1.2.0: share everywhere + README badge
+
+**Slice:** v1.2.0. Design spec `docs/superpowers/specs/2026-12-02-v1.2.0-share-everywhere-design.md` (its §9 lists what changed at release), plan `docs/superpowers/plans/2026-12-02-v1.2.0-share-everywhere.md`; ledger in the gitignored `.superpowers/sdd/2026-12-02-v1.2.0-share-everywhere/`, kept until the close-out as the resume point.
+
+**Done:**
+- **Design and plan.** Shaan chose the backend drawing the badge (approach A); signing in to get yours; a badge that shows data only once its owner turns it on (a flag, so a migration he runs); the public link in the Share menu; native execution with one reviewer at the end. Eleven tasks, each test-first.
+- **Overnight, at Shaan's word** ("work overnight… go for recommended option… run heavy tests… final full audit… no ai-slop"): verification, a Chrome sweep, heavy tests, two fresh-context Opus reviews, one fix pass, and the docs. Merging waits on the production migration, and tagging on Shaan.
+- **Verification:** backend 1090 passed against Postgres 18 on port 54329 (0 skipped), ruff and format clean, `uv lock --check`, pip-audit clean; frontend 56 files / 282 tests (exit 0, three runs in a row with no flakes), tsc, ESLint, `npm run lint`, npm audit clean, production build, root tsc. Migration `20261202_0003` up, down and up again on a scratch database.
+- **Chrome sweep of the production build** (`next build && next start`, a local backend on a scratch database):
+  - Signed out: `/u/octocat`, `/u/Shaan-alpha` and the card page at 1440/1024/768/390/360, plus a real public link's `/share/` page. Overflow 0, CLS 0, axe 0 with the menu closed and open, no hit area under 44 px; the menu stays inside the viewport and inside `<main>`, and opening it doesn't change the page height.
+  - Signed in, on a local session minted in the scratch database: the owner's menu, a real revoke and re-create (the same address came back, copied within the tap), the README badge dialog (on, preview, snippet, off), and the `/me` undo message at 390/360. Axe and hit areas clean.
+  - The badges, drawn at 3x; the copy-failure message with the clipboard denied.
+  - Console: the anonymous `/me` 401 only.
+- **Heavy tests:**
+  - The badge route took 2000 requests at concurrency 100 straight to the backend and 1200 through the Next route: every answer was the right SVG, with no failure answers or log errors.
+  - With the backend down, the route answers the neutral badge, `no-store`.
+  - On a 100k-user database, the badge lookup went from 6–7 ms to 0.1 ms with its new index; the refresh's ordering query takes 168 ms.
+- **Fixes found by verification:**
+  - vitest exited 1 with every test passing: happy-dom rejected cancelled animations unhandled, and the Task 7–10 runs had piped vitest into grep.
+  - The open menu sat outside every landmark.
+  - A retired Permissions-Policy entry warned on every page.
+  - The public link's page offered "Share card" twice, kept its attribution outside a landmark, and its footer jumped on load (CLS 0.072).
+  - `/me` had two unnamed `<nav>`s.
+- **Final review:** a whole-branch review ("With fixes", no Critical) and a quality/AI-slop audit, both fresh-context Opus. Fixed, each test-first:
+  - **Refresh:** it commits each row (in a savepoint) and caps each row's time. It used to commit once after four minutes, so a killed run lost the night and locked owners' rows.
+  - **Badge caching and lookup:** the CDN header is set by the route from `X-Badge-CDN-Max-Age`, since Vercel's edge keeps `Vercel-CDN-Cache-Control` for itself; nothing would have been cached in production. The neutral badge is kept a minute. A partial index and a 3 s cap guard the lookup.
+  - **Copying:** creating a link copies within the tap (Safari), a failed copy keeps its link until dismissed, and one message line shows the newest first. Shares are recorded after they happen.
+  - **Badge dialog:** the preview's address is unique per page load.
+  - **Other fixes:** the undo message at phone widths; a revoked link's delete clears no cache; drift tests for the badge's frontend copies; a test for the owner's Suspense boundary; "snapshot link" became "public link"; the owner's menu and dialogs load lazily (anonymous report JS 494.4 → 491.4 KB compressed); CHANGELOG, ARCHITECTURE, DEPLOY and the privacy line corrected.
+
+**Decisions:** every ruling is in the ledger with what it costs if wrong. The ones Shaan should see: "public link" replaced "snapshot link" (the page shows the latest run, refreshed nightly); the cheap audit minors were fixed in the same pass; the revoke dialog keeps the spec's exact words; the signed-in sweep used a local session holding the backend's own server token, read through its settings, never printed, in a database since dropped.
+
+**Learned / surprises:**
+- Vercel's edge keeps `Vercel-CDN-Cache-Control` for itself: a function that fetches another function through the public URL never sees it. The route that answers the client must set its own.
+- A partial index's predicate has to match the query's form: `WHERE badge_enabled` is not used for `badge_enabled IS true`.
+- happy-dom 21 rejects a cancelled animation's `finished` promise unhandled; Chrome marks it handled. Piping a test runner into grep hides its exit code.
+- With a scratch database, a minted session and the server token, the signed-in flows and `/share/` pages can be swept locally, which the verify skill had said was impossible.
+- Base UI's Menu unmounts its items on close, so dialogs opened from it must live outside the popup.
+
+**Blocked / open:**
+- **Shaan runs the migration before the merge** (`alembic upgrade head` against production, from this branch). It is instant: a constant-default column and an index built empty. Avoid 03:00 UTC.
+- Then the merge, the prod smoke (including `x-vercel-cache: HIT` on a second badge request) and the tag.
+- F-09's PostHog lookup is still Shaan's; deletes and revokes are recorded from this release on.
+- Deferred minors (ledger):
+  - OwnerShare's state doesn't resync under Activity;
+  - the migration has no `lock_timeout`;
+  - the badge design (no "/100", a near-black label on GitHub's dark theme) is for Shaan to judge;
+  - the "Saved to your history" chip could render from `own` on the server;
+  - OwnerShare's session read could come from the lookup;
+  - duplicated dialog shells; the camelCase `OwnAnalysis`; the unused `ResultsViewProps.username`; `ShareResponse.share_url` and POST /badge's body; eleven inline backend-URL reads; test-fixture duplication.
+- Pre-existing: a signed-in user whose GitHub token was revoked sees the error page on every report until they sign out.
+
+**Next:** the migration, then the merge, prod smoke, `git tag v1.2.0` with Shaan's go-ahead, close-out PR.
+
+---
+
 ## 2026-12-02 — Claude (Opus 5.5) with Shaan — v1.1.0 released
 
 **Slice:** v1.1.0 closeout.

@@ -13,6 +13,7 @@ vi.mock("@/components/narrative-card", () => ({
 
 const trackAnalyzeSubmitted = vi.fn();
 vi.mock("@/observability/events", () => ({
+  trackReportShared: vi.fn(),
   trackAnalyzeSubmitted: (...args: unknown[]) => trackAnalyzeSubmitted(...args),
   trackShareToggled: vi.fn(),
   trackShareCardCopied: vi.fn(),
@@ -51,7 +52,7 @@ function Host({ mode }: { mode: "visible" | "hidden" }) {
   return (
     <LazyMotion features={domAnimation}>
       <Activity mode={mode}>
-        <ResultsView report={report} username="octocat" analysisId={null} initialShareSlug={null} />
+        <ResultsView report={report} username="octocat" own={null} />
       </Activity>
     </LazyMotion>
   );
