@@ -130,10 +130,61 @@ describe("LevelUpCard", () => {
 
   it("says so when no move is left and every point needed comes with time", () => {
     const none: LevelUp = { ...shaansRoute, route: [], reaches_target: false };
+    const old = report({ level_up: none });
+    old.breakdown.learning_trajectory.missed = [
+      yoy,
+      { ...yoy, signal: "account_longevity", points: 3, action: "Comes with time: the account turns three on 2027-03-01" },
+    ];
 
-    render(<LevelUpCard report={report({ level_up: none })} showSignIn={false} />);
+    render(<LevelUpCard report={old} showSignIn={false} />);
 
     expect(screen.getByText("All 8 pts come only with time")).toBeInTheDocument();
+  });
+
+  it("credits time when what it brings exactly covers the shortfall", () => {
+    // 10 needed, the review adds 3: the 7 left are the gap (+3) and the
+    // second year of commits (+4).
+    const exact: LevelUp = {
+      ...shaansRoute,
+      pts_needed: 10,
+      route: [{ bucket: "oss_collab", opportunity: review }],
+      reaches_target: false,
+    };
+
+    render(<LevelUpCard report={report({ level_up: exact })} showSignIn={false} />);
+
+    expect(screen.getByText("The other 7 pts come only with time")).toBeInTheDocument();
+  });
+
+  // Withheld PR data can leave a shortfall no time item covers; "only with
+  // time" would then be untrue.
+  it("never credits time with points the time list can't bring", () => {
+    const short: LevelUp = {
+      ...shaansRoute,
+      route: [{ bucket: "oss_collab", opportunity: review }],
+      reaches_target: false,
+    };
+    const timeless = report({ level_up: short });
+    timeless.breakdown.consistency.missed = [];
+    timeless.breakdown.learning_trajectory.missed = [];
+
+    render(<LevelUpCard report={timeless} showSignIn={false} />);
+
+    expect(screen.getByText("These moves add 3 of the 8 pts needed")).toBeInTheDocument();
+    expect(screen.queryByText(/only with time/)).not.toBeInTheDocument();
+  });
+
+  it("says plainly when no move it can suggest reaches the next tier", () => {
+    const none: LevelUp = { ...shaansRoute, route: [], reaches_target: false };
+    const timeless = report({ level_up: none });
+    timeless.breakdown.consistency.missed = [];
+    timeless.breakdown.learning_trajectory.missed = [];
+
+    render(<LevelUpCard report={timeless} showSignIn={false} />);
+
+    expect(
+      screen.getByText("No move this report can suggest reaches Principal Engineer"),
+    ).toBeInTheDocument();
   });
 
   it("keeps what only time brings, from every bucket, in a collapsed list", () => {

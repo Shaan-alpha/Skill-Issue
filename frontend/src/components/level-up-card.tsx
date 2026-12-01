@@ -5,7 +5,7 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronDown, LogIn } from "lucide-react";
 import { signIn, useSession } from "@/lib/auth";
 import { points } from "@/lib/tier";
-import type { Effort, Opportunity, Report } from "@/types";
+import type { Effort, LevelUp, Opportunity, Report } from "@/types";
 
 const EFFORT_LABEL: Record<Exclude<Effort, "time">, string> = {
   minutes: "a few minutes",
@@ -23,6 +23,20 @@ function everyMissed(report: Report): Opportunity[] {
 function withoutTimePrefix(move: Opportunity): Opportunity {
   const rest = move.action.replace(/^Comes with time: /, "");
   return { ...move, action: rest.charAt(0).toUpperCase() + rest.slice(1) };
+}
+
+// When the moves fall short. Time gets the credit only for points the time
+// list can bring; otherwise (data GitHub withheld, say) the line says what
+// the moves add, and nothing more.
+function shortfallLine(levelUp: LevelUp, gained: number, short: number, timePoints: number): string {
+  if (levelUp.route.length === 0) {
+    return levelUp.pts_needed <= timePoints
+      ? `All ${points(levelUp.pts_needed)} come only with time`
+      : `No move this report can suggest reaches ${levelUp.target_tier}`;
+  }
+  return short <= timePoints
+    ? `The other ${points(short)} come only with time`
+    : `These moves add ${gained} of the ${points(levelUp.pts_needed)} needed`;
 }
 
 function Move({ move }: { move: Opportunity }) {
@@ -102,6 +116,7 @@ export function LevelUpCard({ report, showSignIn }: { report: Report; showSignIn
   const headingId = useId();
   const missed = everyMissed(report);
   const timeMoves = missed.filter((move) => move.effort === "time");
+  const timePoints = timeMoves.reduce((sum, move) => sum + move.points, 0);
   const { tier, level_up: levelUp } = report;
 
   let heading: ReactNode;
@@ -155,9 +170,7 @@ export function LevelUpCard({ report, showSignIn }: { report: Report; showSignIn
           <p className="text-sm font-medium text-foreground">
             {levelUp.reaches_target
               ? `= ${report.total + gained}, ${levelUp.target_tier}`
-              : levelUp.route.length > 0
-                ? `The other ${points(short)} come only with time`
-                : `All ${points(levelUp.pts_needed)} come only with time`}
+              : shortfallLine(levelUp, gained, short, timePoints)}
           </p>
         </>
       );
