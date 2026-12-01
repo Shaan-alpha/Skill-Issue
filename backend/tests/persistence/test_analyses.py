@@ -73,13 +73,39 @@ async def test_set_share_slug_marks_public_and_returns_slug(db):
     assert refreshed.share_slug == slug
 
 
-async def test_set_share_slug_resharing_rotates_slug(db):
+# v1.2.0 (F-09): a link revoked by mistake comes back. Revoking only makes it
+# private; creating it again makes the same address public again.
+async def test_creating_a_revoked_link_again_restores_the_same_slug(db):
     u = await _user(db)
     a = await upsert_analysis(db, user_id=u.id, target_login="t")
     s1 = await set_share_slug(db, analysis_id=a.id, owner_id=u.id)
     await revoke_share_slug(db, analysis_id=a.id, owner_id=u.id)
     s2 = await set_share_slug(db, analysis_id=a.id, owner_id=u.id)
-    assert s1 != s2
+    assert s2 == s1
+    refreshed = await db.scalar(select(Analysis).where(Analysis.id == a.id))
+    assert refreshed.is_public is True
+
+
+async def test_revoking_keeps_the_slug_but_hides_the_link(db):
+    u = await _user(db)
+    a = await upsert_analysis(db, user_id=u.id, target_login="t")
+    slug = await set_share_slug(db, analysis_id=a.id, owner_id=u.id)
+    await revoke_share_slug(db, analysis_id=a.id, owner_id=u.id)
+    refreshed = await db.scalar(select(Analysis).where(Analysis.id == a.id))
+    assert refreshed.share_slug == slug
+    assert refreshed.is_public is False
+    assert await get_analysis_by_slug(db, slug) is None
+
+
+async def test_revoking_a_private_link_returns_nothing(db):
+    """Nothing to clear from the share page's cache, and the slug stays."""
+    u = await _user(db)
+    a = await upsert_analysis(db, user_id=u.id, target_login="t")
+    slug = await set_share_slug(db, analysis_id=a.id, owner_id=u.id)
+    assert await revoke_share_slug(db, analysis_id=a.id, owner_id=u.id) == slug
+    assert await revoke_share_slug(db, analysis_id=a.id, owner_id=u.id) == ""
+    refreshed = await db.scalar(select(Analysis).where(Analysis.id == a.id))
+    assert refreshed.share_slug == slug
 
 
 async def test_set_share_slug_wrong_owner_raises(db):

@@ -111,8 +111,13 @@ async def _owned_analysis(db: AsyncSession, analysis_id: int, owner_id: int) -> 
 
 
 async def set_share_slug(db: AsyncSession, *, analysis_id: int, owner_id: int) -> str:
+    """Make the analysis public and return its slug.
+
+    v1.2.0 (F-09): a link revoked earlier keeps its slug, so sharing again
+    restores the same address and every copy of it works again.
+    """
     a = await _owned_analysis(db, analysis_id, owner_id)
-    slug = _new_slug()
+    slug = a.share_slug or _new_slug()
     a.is_public = True
     a.share_slug = slug
     a.updated_at = datetime.now(UTC)
@@ -121,15 +126,16 @@ async def set_share_slug(db: AsyncSession, *, analysis_id: int, owner_id: int) -
 
 
 async def revoke_share_slug(db: AsyncSession, *, analysis_id: int, owner_id: int) -> str:
-    """Revoke the share slug. Returns the slug string that was removed (or "").
+    """Make a shared analysis private. Returns its slug if it was public, else "".
 
     Callers (v0.8.6+) use the returned slug to synchronously bust the frontend
-    ISR cache tag rather than waiting for the 3600s fallback TTL.
+    ISR cache tag rather than waiting for the 3600s fallback TTL. v1.2.0: the
+    slug is kept, so sharing again restores the same address; only deleting
+    the analysis removes it for good.
     """
     a = await _owned_analysis(db, analysis_id, owner_id)
-    removed = a.share_slug or ""
+    removed = a.share_slug if a.is_public and a.share_slug else ""
     a.is_public = False
-    a.share_slug = None
     a.updated_at = datetime.now(UTC)
     await db.flush()
     return removed

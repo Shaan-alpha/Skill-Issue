@@ -62,8 +62,9 @@ async def test_revoke_share_returns_204(db, monkeypatch):
     app.dependency_overrides.clear()
     assert r.status_code == 204
     row = await db.scalar(select(Analysis).where(Analysis.id == aid))
-    assert row.share_slug is None
+    # v1.2.0: the link goes private but keeps its address for a later re-share.
     assert row.is_public is False
+    assert row.share_slug is not None
 
 
 async def test_share_post_schedules_revalidation(db, monkeypatch):
