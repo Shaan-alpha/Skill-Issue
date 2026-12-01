@@ -81,6 +81,30 @@ async def test_happy_path_three_rows_all_succeed(stub_db, monkeypatch):
     assert record.await_count == 3
 
 
+async def test_the_default_run_is_bound_by_its_deadline_not_25(stub_db, monkeypatch):
+    """v1.2.0: a run refreshes as many stale analyses as fit its deadline."""
+    rows = [_stub_analysis(i, target=f"target-{i}") for i in range(30)]
+    fetch = AsyncMock(return_value=rows)
+    monkeypatch.setattr("app.cron.refresh._fetch_stale_analyses", fetch)
+    monkeypatch.setattr(
+        "app.cron.refresh._resolve_token",
+        AsyncMock(return_value=("tok", TokenSource.USER_SESSION)),
+    )
+    monkeypatch.setattr(
+        "app.cron.refresh._fetch_report",
+        AsyncMock(side_effect=lambda username, **_: _stub_report(username)),
+    )
+    monkeypatch.setattr(
+        "app.cron.refresh._record_run", AsyncMock(return_value=SimpleNamespace(id=99))
+    )
+
+    summary = await run_refresh_chunk(stub_db, deadline_seconds=240, now=_FakeClock(step=0.1))
+
+    assert fetch.await_args.kwargs["limit"] == 500
+    assert summary.succeeded == 30
+    assert summary.deadline_reached is False
+
+
 async def test_per_row_exception_is_isolated(stub_db, monkeypatch):
     rows = [_stub_analysis(i, target=f"t-{i}") for i in (1, 2, 3)]
 

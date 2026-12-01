@@ -154,11 +154,14 @@ def _classify(exc: BaseException) -> Status:
 async def run_refresh_chunk(
     db: AsyncSession,
     *,
-    limit: int = 25,
+    limit: int = 500,
     deadline_seconds: float = 240,
     now: Callable[[], float] | None = None,
 ) -> RefreshChunkSummary:
     """Process up to `limit` stale analyses; commit DB session at the end.
+
+    The deadline is the real bound (v1.2.0): `limit` is only a safety cap, so a
+    run refreshes as many as fit instead of a fixed 25.
 
     `now` is injectable for tests — defaults to time.monotonic.
     """
