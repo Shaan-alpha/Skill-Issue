@@ -2,7 +2,7 @@ import type { OwnAnalysis } from "@/types";
 
 // The signed-in viewer's saved analysis of `login`, looked up directly (v1.2.0).
 // Scanning the first page of /me/analyses missed it past someone's 20 most
-// recent, which hid their snapshot link and README badge on their own report.
+// recent, which hid their public link and README badge on their own report.
 export async function fetchOwnAnalysis(
   login: string,
   cookieHeader: string,

@@ -5,7 +5,7 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 const BUTTON =
   "relative tap-target inline-flex items-center rounded-full px-4 py-2 text-sm font-medium transition-colors";
 
-// Revoking a snapshot link asks first (F-09): one click used to kill it.
+// Revoking a public link asks first (F-09): one click used to kill it.
 export function RevokeSnapshotDialog({
   open,
   onOpenChange,
@@ -33,7 +33,7 @@ export function RevokeSnapshotDialog({
             <button
               type="button"
               onClick={onConfirm}
-              className={`${BUTTON} bg-red-600 text-white hover:bg-red-500`}
+              className={`${BUTTON} bg-red-600 text-white hover:bg-red-700`}
             >
               Revoke
             </button>

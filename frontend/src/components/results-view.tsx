@@ -20,7 +20,7 @@ import { Opportunity, OwnAnalysis, Report, ScoreResult } from "@/types";
 import { pointsToNextChip } from "@/lib/tier";
 import { PositionBar } from "@/components/position-bar";
 import { ReportHeader } from "@/components/report-header";
-import { PopupContainer } from "@/components/share-menu";
+import { PopupContainerContext } from "@/components/share-menu";
 import { reportUrl } from "@/lib/share";
 import { LevelUpCard } from "@/components/level-up-card";
 import { BadgeRow } from "@/components/badge-row";
@@ -290,14 +290,14 @@ export function ResultsView({
         {/* First and `contents`: the slot draws no box and is never the last
             child, so space-y's gaps don't move when the menu opens. */}
         <div ref={popups} className="contents" />
-        <PopupContainer value={popups}>
+        <PopupContainerContext value={popups}>
           <ReportHeader
             report={report}
             creator={creator}
             shareUrl={shareUrl ?? reportUrl(report.username)}
             own={sharedNarrative ? null : own}
           />
-        </PopupContainer>
+        </PopupContainerContext>
 
         {/* Saving and sharing are for a signed-in viewer; a shared view has
             neither. Its own boundary: it reads the session, which suspends

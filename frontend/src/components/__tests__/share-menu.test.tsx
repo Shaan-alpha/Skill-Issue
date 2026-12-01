@@ -9,7 +9,7 @@ import { trackReportShared } from "@/observability/events";
 
 import { ShareMenu } from "../share-menu";
 
-const URL = "https://skillissue.tech/u/octocat";
+const LINK = "https://skillissue.tech/u/octocat";
 const empty = { points: 0, evidence: [] };
 const report: Report = {
   username: "octocat",
@@ -42,7 +42,7 @@ function setNavigator(key: "clipboard" | "share", value: unknown) {
 }
 
 function openMenu() {
-  render(<ShareMenu report={report} url={URL} />);
+  render(<ShareMenu report={report} url={LINK} />);
   fireEvent.click(screen.getByRole("button", { name: "Share" }));
 }
 
@@ -60,18 +60,41 @@ describe("ShareMenu", () => {
 
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Copy link" })));
 
-    expect(writeText).toHaveBeenCalledWith(URL);
+    expect(writeText).toHaveBeenCalledWith(LINK);
     expect(await screen.findByText("Link copied")).toBeInTheDocument();
     expect(trackReportShared).toHaveBeenCalledWith({ method: "copy" });
   });
 
-  it("shows the link to copy by hand when the clipboard refuses", async () => {
+  it("keeps the link to copy by hand when the clipboard refuses, until dismissed", async () => {
+    vi.useFakeTimers();
     setNavigator("clipboard", { writeText: vi.fn().mockRejectedValue(new Error("denied")) });
     openMenu();
 
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Copy link" })));
+    // Four seconds is too short to select a link on a phone: it stays.
+    await act(async () => vi.advanceTimersByTime(30_000));
 
-    expect(await screen.findByText(new RegExp(`Couldn't copy.*${URL}`))).toBeInTheDocument();
+    expect(screen.getByText("Couldn't copy. Select the link and copy it.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Link to copy" })).toHaveValue(LINK);
+    expect(trackReportShared).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    expect(screen.queryByRole("textbox", { name: "Link to copy" })).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("clears a confirmation after a few seconds", async () => {
+    vi.useFakeTimers();
+    setNavigator("clipboard", { writeText: vi.fn().mockResolvedValue(undefined) });
+    openMenu();
+
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Copy link" })));
+    expect(screen.getByText("Link copied")).toBeInTheDocument();
+    await act(async () => vi.advanceTimersByTime(4_000));
+
+    expect(screen.queryByText("Link copied")).not.toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it("offers the share sheet only where the browser has one", () => {
@@ -88,17 +111,18 @@ describe("ShareMenu", () => {
 
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Share…" })));
 
-    expect(share).toHaveBeenCalledWith({ title: TEXT, text: TEXT, url: URL });
+    expect(share).toHaveBeenCalledWith({ title: TEXT, text: TEXT, url: LINK });
     expect(trackReportShared).toHaveBeenCalledWith({ method: "native" });
   });
 
-  it("says nothing when the share sheet is dismissed", async () => {
+  it("says nothing, and records nothing, when the share sheet is dismissed", async () => {
     setNavigator("share", vi.fn().mockRejectedValue(new DOMException("cancelled", "AbortError")));
     openMenu();
 
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Share…" })));
 
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(trackReportShared).not.toHaveBeenCalled();
   });
 
   it("links to X's and LinkedIn's share pages in a new tab", () => {
@@ -108,11 +132,11 @@ describe("ShareMenu", () => {
     const linkedIn = screen.getByRole("menuitem", { name: "Post on LinkedIn" });
     expect(x).toHaveAttribute(
       "href",
-      `https://x.com/intent/post?text=${encodeURIComponent(TEXT)}&url=${encodeURIComponent(URL)}`,
+      `https://x.com/intent/post?text=${encodeURIComponent(TEXT)}&url=${encodeURIComponent(LINK)}`,
     );
     expect(linkedIn).toHaveAttribute(
       "href",
-      `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(URL)}`,
+      `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(LINK)}`,
     );
     for (const link of [x, linkedIn]) {
       expect(link).toHaveAttribute("target", "_blank");
@@ -135,7 +159,7 @@ describe("ShareMenu", () => {
 
   it("shows more items for the signed-in owner when given them", () => {
     render(
-      <ShareMenu report={report} url={URL}>
+      <ShareMenu report={report} url={LINK}>
         <div role="menuitem">Owner item</div>
       </ShareMenu>,
     );

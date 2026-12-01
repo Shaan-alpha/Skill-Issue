@@ -6,7 +6,8 @@ export function reportUrl(login: string): string {
   return `${siteOrigin()}/u/${encodeURIComponent(login)}`;
 }
 
-// An owner's snapshot of a saved analysis.
+// An owner's public link to a saved analysis, /share/<slug> ("snapshot" in the
+// code; the page shows the latest run, so people see "public link").
 export function snapshotUrl(slug: string): string {
   return `${siteOrigin()}/share/${encodeURIComponent(slug)}`;
 }
@@ -38,7 +39,7 @@ async function send(path: string, method: "POST" | "DELETE"): Promise<Response> 
   return r;
 }
 
-// Makes the snapshot link public; a link revoked earlier comes back unchanged.
+// Makes the public link live; a link revoked earlier comes back unchanged.
 export async function createSnapshot(analysisId: number): Promise<ShareResponse> {
   return (await send(`/analyses/${analysisId}/share`, "POST")).json();
 }

@@ -19,11 +19,12 @@ vi.mock("@/lib/share", async (importOriginal) => ({
 }));
 
 import { createSnapshot, revokeSnapshot } from "@/lib/share";
+import { trackShareToggled } from "@/observability/events";
 
 import { OwnerShare } from "../owner-share";
 
-const URL = "https://skillissue.tech/u/Shaan-alpha";
-const SNAPSHOT = "https://skillissue.tech/share/abc123def456";
+const PAGE = "https://skillissue.tech/u/Shaan-alpha";
+const PUBLIC_LINK = "https://skillissue.tech/share/abc123def456";
 const empty = { points: 0, evidence: [] };
 
 function report(username = "Shaan-alpha"): Report {
@@ -56,7 +57,7 @@ const LIVE: OwnAnalysis = { id: 7, isPublic: true, shareSlug: "abc123def456", ba
 const NONE: OwnAnalysis = { id: 7, isPublic: false, shareSlug: null, badgeEnabled: false };
 
 function show(own: OwnAnalysis, username = "Shaan-alpha") {
-  render(<OwnerShare report={report(username)} url={URL} own={own} />);
+  render(<OwnerShare report={report(username)} url={PAGE} own={own} />);
 }
 
 function openMenu() {
@@ -74,47 +75,91 @@ beforeEach(() => {
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
   vi.mocked(createSnapshot).mockReset();
   vi.mocked(revokeSnapshot).mockReset();
+  vi.mocked(trackShareToggled).mockClear();
 });
 afterEach(() => {
   auth.session = signedIn;
+  vi.unstubAllGlobals();
 });
 
-describe("OwnerShare: the snapshot link", () => {
-  it("creates one, then offers to copy or revoke it", async () => {
-    vi.mocked(createSnapshot).mockResolvedValue({ share_slug: "abc123def456", share_url: SNAPSHOT });
+describe("OwnerShare: the public link", () => {
+  it("creates one and copies it, then offers to copy or revoke it", async () => {
+    vi.mocked(createSnapshot).mockResolvedValue({ share_slug: "abc123def456", share_url: PUBLIC_LINK });
     show(NONE);
     openMenu();
 
-    await choose("Create snapshot link");
+    await choose("Create public link");
 
     expect(createSnapshot).toHaveBeenCalledWith(7);
+    expect(writeText).toHaveBeenCalledWith(PUBLIC_LINK);
+    expect(await screen.findByText("Public link created and copied")).toBeInTheDocument();
+    expect(trackShareToggled).toHaveBeenCalledWith({ now: "public" });
     openMenu();
-    expect(screen.getByRole("menuitem", { name: "Copy snapshot link" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Revoke snapshot link…" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Copy public link" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Revoke public link…" })).toBeInTheDocument();
+  });
+
+  // WebKit allows a clipboard write only if it starts during the tap, so the
+  // write starts at once with the link still being created (card-actions.tsx).
+  it("starts copying within the tap, before the link exists", async () => {
+    let created!: (value: { share_slug: string; share_url: string }) => void;
+    vi.mocked(createSnapshot).mockReturnValue(new Promise((resolve) => (created = resolve)));
+    const items: Array<Record<string, Promise<Blob>>> = [];
+    vi.stubGlobal(
+      "ClipboardItem",
+      class {
+        constructor(data: Record<string, Promise<Blob>>) {
+          items.push(data);
+        }
+      },
+    );
+    const write = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { write, writeText }, configurable: true });
+    show(NONE);
+    openMenu();
+
+    await choose("Create public link");
+
+    expect(write).toHaveBeenCalledTimes(1);
+    await act(async () => created({ share_slug: "abc123def456", share_url: PUBLIC_LINK }));
+    expect(await items[0]["text/plain"].then((blob) => blob.text())).toBe(PUBLIC_LINK);
+    expect(await screen.findByText("Public link created and copied")).toBeInTheDocument();
+  });
+
+  it("shows a new link to copy by hand when the clipboard refuses", async () => {
+    vi.mocked(createSnapshot).mockResolvedValue({ share_slug: "abc123def456", share_url: PUBLIC_LINK });
+    writeText.mockRejectedValue(new Error("denied"));
+    show(NONE);
+    openMenu();
+
+    await choose("Create public link");
+
+    expect(await screen.findByText("Public link created. Select it and copy it.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Link to copy" })).toHaveValue(PUBLIC_LINK);
   });
 
   it("offers to create a revoked link again, never to copy it", () => {
     show({ ...LIVE, isPublic: false });
     openMenu();
 
-    expect(screen.getByRole("menuitem", { name: "Create snapshot link" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Copy snapshot link" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Create public link" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Copy public link" })).not.toBeInTheDocument();
   });
 
   it("copies a live link again", async () => {
     show(LIVE);
     openMenu();
 
-    await choose("Copy snapshot link");
+    await choose("Copy public link");
 
-    expect(writeText).toHaveBeenCalledWith(SNAPSHOT);
-    expect(await screen.findByText("Snapshot link copied")).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(PUBLIC_LINK);
+    expect(await screen.findByText("Public link copied")).toBeInTheDocument();
   });
 
   it("asks before revoking, and Cancel keeps the link", async () => {
     show(LIVE);
     openMenu();
-    await choose("Revoke snapshot link…");
+    await choose("Revoke public link…");
 
     expect(screen.getByText("Revoke this link?")).toBeInTheDocument();
     expect(screen.getByText("Anyone who opens it will see a not-found page.")).toBeInTheDocument();
@@ -122,27 +167,29 @@ describe("OwnerShare: the snapshot link", () => {
 
     expect(revokeSnapshot).not.toHaveBeenCalled();
     openMenu();
-    expect(screen.getByRole("menuitem", { name: "Copy snapshot link" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Copy public link" })).toBeInTheDocument();
   });
 
   it("revokes after the confirmation", async () => {
     vi.mocked(revokeSnapshot).mockResolvedValue(undefined);
     show(LIVE);
     openMenu();
-    await choose("Revoke snapshot link…");
+    await choose("Revoke public link…");
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Revoke" })));
 
     expect(revokeSnapshot).toHaveBeenCalledWith(7);
+    expect(trackShareToggled).toHaveBeenCalledWith({ now: "private" });
+    expect(await screen.findByText("Public link revoked")).toBeInTheDocument();
     openMenu();
-    expect(screen.getByRole("menuitem", { name: "Create snapshot link" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Create public link" })).toBeInTheDocument();
   });
 
   it("keeps a link it couldn't revoke, and says so", async () => {
     vi.mocked(revokeSnapshot).mockRejectedValue(new Error("403"));
     show(LIVE);
     openMenu();
-    await choose("Revoke snapshot link…");
+    await choose("Revoke public link…");
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Revoke" })));
 
@@ -150,7 +197,7 @@ describe("OwnerShare: the snapshot link", () => {
       await screen.findByText("Couldn't revoke the link. It's still public, so try again."),
     ).toBeInTheDocument();
     openMenu();
-    expect(screen.getByRole("menuitem", { name: "Copy snapshot link" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Copy public link" })).toBeInTheDocument();
   });
 
   it("says so when creating fails", async () => {
@@ -158,11 +205,27 @@ describe("OwnerShare: the snapshot link", () => {
     show(NONE);
     openMenu();
 
-    await choose("Create snapshot link");
+    await choose("Create public link");
 
-    expect(await screen.findByText("Couldn't create the snapshot link. Try again.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't create the public link. Try again.")).toBeInTheDocument();
+    expect(writeText).not.toHaveBeenCalled();
     openMenu();
-    expect(screen.getByRole("menuitem", { name: "Create snapshot link" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Create public link" })).toBeInTheDocument();
+  });
+
+  it("shows only the newest message", async () => {
+    vi.mocked(revokeSnapshot).mockResolvedValue(undefined);
+    show(LIVE);
+    openMenu();
+    await choose("Revoke public link…");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Revoke" })));
+    expect(await screen.findByText("Public link revoked")).toBeInTheDocument();
+
+    openMenu();
+    await choose("Copy link");
+
+    expect(await screen.findByText("Link copied")).toBeInTheDocument();
+    expect(screen.queryByText("Public link revoked")).not.toBeInTheDocument();
   });
 });
 
@@ -171,18 +234,18 @@ describe("OwnerShare: the README badge", () => {
     show(NONE, "Shaan-alpha");
     openMenu();
 
-    await choose("README badge");
+    await choose("README badge…");
 
     expect(screen.getByText("Your README badge")).toBeInTheDocument();
   });
 
-  it("is never offered on someone else's report, while your snapshot items stay", () => {
+  it("is never offered on someone else's report, while your link items stay", () => {
     auth.session = { user: { id: 2, login: "alice", name: null, avatar_url: null } };
     show(NONE, "octocat");
     openMenu();
 
-    expect(screen.queryByRole("menuitem", { name: "README badge" })).not.toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Create snapshot link" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "README badge…" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Create public link" })).toBeInTheDocument();
   });
 
   it("signed out, the menu has only its public items", () => {
@@ -191,7 +254,7 @@ describe("OwnerShare: the README badge", () => {
     openMenu();
 
     expect(screen.getByRole("menuitem", { name: "Copy link" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "README badge" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Copy snapshot link" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "README badge…" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Copy public link" })).not.toBeInTheDocument();
   });
 });

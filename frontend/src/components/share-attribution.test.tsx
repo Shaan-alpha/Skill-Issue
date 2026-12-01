@@ -24,10 +24,10 @@ describe("ShareAttribution", () => {
 
   // It sits above the report's <main>, so it needs a landmark of its own (axe
   // "region"); the page's Share menu is its only share control (v1.2.0).
-  it("names who shared the snapshot, in its own landmark", () => {
+  it("names who shared the link, in its own landmark", () => {
     render(<ShareAttribution login="octocat" avatarUrl={null} />);
 
-    const aside = screen.getByRole("complementary", { name: "Shared snapshot" });
+    const aside = screen.getByRole("complementary", { name: "Shared link" });
     expect(aside).toHaveTextContent("Shared by @octocat");
   });
 });
