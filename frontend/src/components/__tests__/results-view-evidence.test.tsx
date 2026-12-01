@@ -112,3 +112,24 @@ describe("report header", () => {
     expect(screen.queryByText(/ID · SKILL-ISSUE/)).not.toBeInTheDocument();
   });
 });
+
+describe("level-up card", () => {
+  it("offers a signed-out visitor sign-in, but never on a shared view", () => {
+    const { unmount } = render(
+      <LazyMotion features={domAnimation}>
+        <ResultsView report={report} username="octocat" analysisId={null} initialShareSlug={null} />
+      </LazyMotion>,
+    );
+    expect(screen.getByText("Sign in to save this report and see it change")).toBeInTheDocument();
+    unmount();
+
+    render(
+      <LazyMotion features={domAnimation}>
+        <ResultsView report={report} username="octocat" sharedNarrative />
+      </LazyMotion>,
+    );
+    expect(
+      screen.queryByText("Sign in to save this report and see it change"),
+    ).not.toBeInTheDocument();
+  });
+});

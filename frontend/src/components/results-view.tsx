@@ -15,12 +15,13 @@ import {
 import dynamic from "next/dynamic";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress, ProgressLabel } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
 import { SearchBar } from "@/components/search-bar";
 import { Report, ScoreResult } from "@/types";
 import { pointsToNextChip } from "@/lib/tier";
 import { PositionBar } from "@/components/position-bar";
 import { ReportHeader } from "@/components/report-header";
+import { LevelUpCard } from "@/components/level-up-card";
+import { useSession } from "@/lib/auth";
 import { BadgeRow } from "@/components/badge-row";
 import { SaveShareControls } from "@/components/save-share-controls";
 import { isCreator } from "@/lib/creator";
@@ -192,6 +193,8 @@ export function ResultsView({
 
   const canonicalUsername = report.username;
   const creator = isCreator(report.username);
+  // Signed-out visitors get the plan card's sign-in line; a shared view never does.
+  const session = useSession();
   const { breakdown } = report;
   const items = [
     {
@@ -312,45 +315,9 @@ export function ResultsView({
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.4, delay: 0.1 }}
-            className="glass flex flex-col justify-center space-y-5 rounded-3xl p-6 sm:space-y-6 sm:p-8 lg:col-span-2"
+            className="lg:col-span-2"
           >
-            <div className="space-y-2">
-              <Badge className="border-accent/20 bg-accent/10 text-accent">Deterministic</Badge>
-              <h2 className="text-xl font-semibold text-gradient sm:text-2xl md:text-3xl">
-                Engineering Report
-              </h2>
-            </div>
-            <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
-              <span className="text-foreground">{report.total} of 100</span> across six signals.
-              Every point is backed by evidence — no hallucinations, no vibes. Roast and Mentor
-              modes deliver real-time synthesized AI breakdowns.
-            </p>
-            <div className="grid grid-cols-2 gap-4 pt-2 sm:grid-cols-4 sm:pt-4">
-              <div className="space-y-1">
-                <p className="text-xs font-bold uppercase tracking-tighter text-muted-foreground">
-                  Reliability
-                </p>
-                <p className="text-sm font-medium">Deterministic</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-bold uppercase tracking-tighter text-muted-foreground">
-                  Insights
-                </p>
-                <p className="text-sm font-medium">Evidence-based</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-bold uppercase tracking-tighter text-muted-foreground">
-                  Mode
-                </p>
-                <p className="text-sm font-medium text-accent">AI Synthesized</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-bold uppercase tracking-tighter text-muted-foreground">
-                  Verified
-                </p>
-                <p className="text-sm font-medium text-accent">GitHub API</p>
-              </div>
-            </div>
+            <LevelUpCard report={report} showSignIn={!session && !sharedNarrative} />
           </m.div>
         </section>
 
