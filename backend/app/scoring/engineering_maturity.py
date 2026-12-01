@@ -1,8 +1,10 @@
-from app.models import Evidence, Profile, ScoreResult
-from app.scoring.base import make_result
+from app.models import Evidence, Opportunity, Profile, Repo, ScoreResult
+from app.scoring.base import count_of, make_result
 from app.scoring.commit_quality import commit_quality
 
 MAX_POINTS = 20
+# Repositories with CI that make it a habit rather than a one-off.
+_CI_CULTURE_REPOS = 3
 # Fewer judged subjects than this says more about the sample than the habit.
 _MIN_SUBJECTS_JUDGED = 10
 _MANIFESTS_LISTED = 4
@@ -63,6 +65,47 @@ TYPED_LANGUAGES = {
 }
 
 
+def _missed(non_fork: list[Repo]) -> list[Opportunity]:
+    """Each signal as a move, with where the profile stands; the caller drops
+    the earned ones. With no repositories every move starts from nothing."""
+    with_ci = sum(1 for r in non_fork if r.has_ci)
+    return [
+        Opportunity(
+            signal="typed_language",
+            points=4,
+            action="Build a project in a statically typed language (TypeScript, Go, Rust…)",
+            effort="project",
+        ),
+        Opportunity(
+            signal="language_diversity",
+            points=4,
+            action="Write at least 5% of your code in a second language",
+            effort="project",
+        ),
+        Opportunity(
+            signal="multi_folder_structure",
+            points=4,
+            action="Build a project past 200 KB of code",
+            now=f"largest: {max(r.size_kb for r in non_fork)} KB" if non_fork else None,
+            effort="project",
+        ),
+        Opportunity(
+            signal="ci_culture",
+            points=4,
+            action="Add CI to "
+            + count_of(_CI_CULTURE_REPOS - with_ci, "more repository", "more repositories"),
+            now=f"{with_ci} of {_CI_CULTURE_REPOS}",
+            effort="hour",
+        ),
+        Opportunity(
+            signal="production_ready",
+            points=4,
+            action="Add tests to a project that has deployment files",
+            effort="project",
+        ),
+    ]
+
+
 def score(profile: Profile) -> ScoreResult:
     non_fork = [r for r in profile.repos if not r.is_fork]
     evidence: list[Evidence] = []
@@ -108,7 +151,7 @@ def score(profile: Profile) -> ScoreResult:
             points += 4
 
         # >= 3 repos with CI config
-        if sum(1 for r in non_fork if r.has_ci) >= 3:
+        if sum(1 for r in non_fork if r.has_ci) >= _CI_CULTURE_REPOS:
             total_workflows = (
                 sum(profile.workflow_counts.values()) if profile.workflow_counts else 0
             )
@@ -162,4 +205,6 @@ def score(profile: Profile) -> ScoreResult:
             )
         )
 
-    return make_result(points=points, max_points=MAX_POINTS, evidence=evidence)
+    earned = {e.signal for e in evidence}
+    missed = [m for m in _missed(non_fork) if m.signal not in earned]
+    return make_result(points=points, max_points=MAX_POINTS, evidence=evidence, missed=missed)

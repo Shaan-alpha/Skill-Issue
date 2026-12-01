@@ -1,10 +1,82 @@
 from datetime import UTC, datetime, timedelta
 
-from app.models import Evidence, Profile, ScoreResult
-from app.scoring.base import make_result
+from app.models import Evidence, Opportunity, Profile, Repo, ScoreResult
+from app.scoring.base import count_of, make_result
 
 MAX_POINTS = 30
 NINETY_DAYS = timedelta(days=90)
+
+
+def _majority_gap(have: int, total: int) -> int:
+    """How many more of `total` reach the half the majority signals need."""
+    return (total + 1) // 2 - have
+
+
+def _missed(
+    profile: Profile, non_fork: list[Repo], inspected: list[Repo], now: datetime
+) -> list[Opportunity]:
+    """Each signal as a move, with where the profile stands; the caller drops
+    the earned ones."""
+    moves: list[Opportunity] = []
+    if inspected:
+        have = sum(1 for repo in inspected if repo.has_readme)
+        moves.append(
+            Opportunity(
+                signal="readme_majority",
+                points=6,
+                action=f"Add a README to {_majority_gap(have, len(inspected))} more of the "
+                "recently pushed repositories",
+                now=f"{have} of {len(inspected)} have one",
+                effort="hour",
+            )
+        )
+    moves.append(
+        Opportunity(
+            signal="testing_or_ci",
+            points=8,
+            action="Set up a CI workflow that runs your tests or linter on one repository",
+            effort="hour",
+        )
+    )
+    moves.append(
+        Opportunity(
+            signal="deployment_hint",
+            points=6,
+            action="Add a deployment config (Dockerfile, vercel.ts, fly.toml…) to a project",
+            effort="hour",
+        )
+    )
+    commits = [repo.last_commit_at for repo in non_fork if repo.last_commit_at is not None]
+    moves.append(
+        Opportunity(
+            signal="recent_activity",
+            points=6,
+            action="Push a commit to one of your own repositories",
+            now=f"last commit {(now - max(commits)).days} days ago" if commits else None,
+            effort="hour",
+        )
+    )
+    if non_fork:
+        # Ingestion knows every licence; the score counts them only once depth
+        # enrichment checked them (Professional Developer and up).
+        have = (
+            sum(1 for r in non_fork if r.full_name in profile.licensed_repos)
+            if profile.licences_checked
+            else sum(1 for r in non_fork if r.has_license)
+        )
+        gap = _majority_gap(have, len(non_fork))
+        if gap > 0:  # Below Professional a licensed majority just waits for the tier.
+            moves.append(
+                Opportunity(
+                    signal="license_majority",
+                    points=4,
+                    action=f"Add a licence to {count_of(gap, 'more repository', 'more repositories')}",
+                    now=f"{have} of {len(non_fork)} licensed",
+                    effort="hour",
+                    unlocks_at=None if profile.licences_checked else "Professional Developer",
+                )
+            )
+    return moves
 
 
 def score(profile: Profile) -> ScoreResult:
@@ -100,4 +172,6 @@ def score(profile: Profile) -> ScoreResult:
             )
         )
 
-    return make_result(points=points, max_points=MAX_POINTS, evidence=evidence)
+    earned = {e.signal for e in evidence}
+    missed = [m for m in _missed(profile, non_fork, inspected, now) if m.signal not in earned]
+    return make_result(points=points, max_points=MAX_POINTS, evidence=evidence, missed=missed)

@@ -1,7 +1,8 @@
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
-from app.models import Profile
+from app.models import Opportunity, Profile, Repo, ScoreResult
 from app.scoring.repo_quality import MAX_POINTS, score
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
@@ -176,3 +177,207 @@ def test_evidence_names_its_scope_when_the_repo_list_was_capped() -> None:
         "100% of the 12 most recently pushed of the most recently updated non-fork repos "
         "have READMEs"
     )
+
+
+# --- What's missed (v1.1.0): every unearned signal as a move -----------------
+
+
+def _repo(name: str, **overrides: Any) -> Repo:
+    """A repository that earns nothing unless told to."""
+    fields: dict[str, Any] = {
+        "name": name,
+        "full_name": f"alice/{name}",
+        "primary_language": "Python",
+        "stars": 0,
+        "forks": 0,
+        "is_fork": False,
+        "has_readme": False,
+        "has_tests": False,
+        "has_ci": False,
+        "deployment_hints": [],
+        "last_commit_at": datetime.now(UTC) - timedelta(days=365),
+        "created_at": datetime.now(UTC) - timedelta(days=400),
+    }
+    return Repo(**{**fields, **overrides})
+
+
+def _profile(repos: list[Repo], **overrides: Any) -> Profile:
+    fields: dict[str, Any] = {
+        "username": "alice",
+        "bio": None,
+        "profile_readme_chars": 0,
+        "followers": 0,
+        "public_repos": len(repos),
+        "languages": {},
+        "repos": repos,
+        "external_prs_merged": 0,
+        "external_reviews": 0,
+        "commit_dates": [],
+        "account_created_at": datetime.now(UTC) - timedelta(days=400),
+    }
+    return Profile(**{**fields, **overrides})
+
+
+def _move(result: ScoreResult, signal: str) -> Opportunity | None:
+    return next((o for o in result.missed if o.signal == signal), None)
+
+
+def test_an_earned_signal_is_never_missed() -> None:
+    repos = [
+        _repo(
+            name,
+            has_readme=True,
+            has_tests=True,
+            has_ci=True,
+            has_license=True,
+            deployment_hints=["dockerfile"],
+            last_commit_at=datetime.now(UTC) - timedelta(days=1),
+        )
+        for name in ("a", "b")
+    ]
+    profile = _profile(repos, licensed_repos=["alice/a", "alice/b"], licences_checked=True)
+
+    result = score(profile)
+
+    assert result.points == MAX_POINTS
+    assert result.missed == []
+
+
+def test_missed_points_add_up_to_the_bucket_when_nothing_is_earned() -> None:
+    """Each move is worth what its signal's evidence row would be."""
+    profile = _profile([_repo("a"), _repo("b")], licences_checked=True)
+
+    result = score(profile)
+
+    assert result.points == 0
+    assert sum(o.points for o in result.missed) == MAX_POINTS
+
+
+def test_a_missing_readme_majority_says_how_many_more() -> None:
+    repos = [_repo("a", has_readme=True), _repo("b"), _repo("c"), _repo("d")]
+
+    move = _move(score(_profile(repos)), "readme_majority")
+
+    assert move == Opportunity(
+        signal="readme_majority",
+        points=6,
+        action="Add a README to 1 more of the recently pushed repositories",
+        now="1 of 4 have one",
+        effort="hour",
+    )
+
+
+def test_no_readme_move_when_no_root_listing_was_read() -> None:
+    """A README past the inspected repos is unknown, not missing, so the plan
+    never suggests adding one that may already be there."""
+    repos = [_repo("a", root_inspected=False), _repo("b", root_inspected=False)]
+
+    assert _move(score(_profile(repos)), "readme_majority") is None
+
+
+def test_missing_tests_or_ci_steers_toward_a_ci_workflow() -> None:
+    move = _move(score(_profile([_repo("a")])), "testing_or_ci")
+
+    assert move == Opportunity(
+        signal="testing_or_ci",
+        points=8,
+        action="Set up a CI workflow that runs your tests or linter on one repository",
+        effort="hour",
+    )
+
+
+def test_a_missing_deployment_config_is_an_hours_move() -> None:
+    move = _move(score(_profile([_repo("a")])), "deployment_hint")
+
+    assert move == Opportunity(
+        signal="deployment_hint",
+        points=6,
+        action="Add a deployment config (Dockerfile, vercel.ts, fly.toml…) to a project",
+        effort="hour",
+    )
+
+
+def test_missing_recent_activity_says_when_the_last_commit_was() -> None:
+    repos = [
+        _repo("a", last_commit_at=datetime.now(UTC) - timedelta(days=120)),
+        _repo("b", last_commit_at=datetime.now(UTC) - timedelta(days=300)),
+    ]
+
+    move = _move(score(_profile(repos)), "recent_activity")
+
+    assert move == Opportunity(
+        signal="recent_activity",
+        points=6,
+        action="Push a commit to one of your own repositories",
+        now="last commit 120 days ago",
+        effort="hour",
+    )
+
+
+def test_missing_recent_activity_without_a_known_commit_states_no_now() -> None:
+    move = _move(score(_profile([_repo("a", last_commit_at=None)])), "recent_activity")
+
+    assert move is not None
+    assert move.now is None
+
+
+def test_a_licence_move_below_professional_unlocks_at_professional() -> None:
+    """Licence points count only from Professional Developer, but ingestion
+    knows every licence, so where the profile stands can still be said."""
+    repos = [_repo("a", has_license=True), _repo("b"), _repo("c"), _repo("d")]
+
+    move = _move(score(_profile(repos, licences_checked=False)), "license_majority")
+
+    assert move == Opportunity(
+        signal="license_majority",
+        points=4,
+        action="Add a licence to 1 more repository",
+        now="1 of 4 licensed",
+        effort="hour",
+        unlocks_at="Professional Developer",
+    )
+
+
+def test_a_licence_move_once_licences_were_checked_is_an_ordinary_move() -> None:
+    repos = [_repo("a", has_license=True), _repo("b"), _repo("c"), _repo("d")]
+    profile = _profile(repos, licensed_repos=["alice/a"], licences_checked=True)
+
+    move = _move(score(profile), "license_majority")
+
+    assert move == Opportunity(
+        signal="license_majority",
+        points=4,
+        action="Add a licence to 1 more repository",
+        now="1 of 4 licensed",
+        effort="hour",
+    )
+
+
+def test_a_licence_move_counts_what_is_left() -> None:
+    profile = _profile([_repo(n) for n in "abcd"], licences_checked=True)
+
+    move = _move(score(profile), "license_majority")
+
+    assert move is not None
+    assert move.action == "Add a licence to 2 more repositories"
+    assert move.now == "0 of 4 licensed"
+
+
+def test_no_licence_move_when_the_majority_is_licensed_but_not_yet_counted() -> None:
+    """Below Professional the points arrive on their own at that tier: there
+    is nothing to add, so nothing is suggested."""
+    repos = [_repo(n, has_license=n != "d") for n in "abcd"]
+
+    assert _move(score(_profile(repos, licences_checked=False)), "license_majority") is None
+
+
+def test_without_repositories_only_the_count_free_moves_are_offered() -> None:
+    """With nothing listed there is no "N more of M" to say; the moves that
+    start a first repository still apply."""
+    result = score(_profile([]))
+
+    assert {o.signal for o in result.missed} == {
+        "testing_or_ci",
+        "deployment_hint",
+        "recent_activity",
+    }
