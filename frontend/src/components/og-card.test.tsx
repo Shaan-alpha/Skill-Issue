@@ -57,19 +57,16 @@ describe("OgCard", () => {
     expect(screen.queryByText("OSS Contributor")).not.toBeInTheDocument();
   });
 
-  it("renders sub-rank caption", () => {
-    render(<OgCard report={fixture()} />);
-    expect(screen.getByText("47/100 within tier")).toBeInTheDocument();
+  // v1.0.19: the card states the points to the next tier. The within-tier
+  // "47/100" sat beside the real score (72/100) and read as a second score.
+  it("states the points to the next tier, never a second score", () => {
+    const { container } = render(<OgCard report={fixture()} />);
+    expect(screen.getByText("8 pts to Staff Engineer")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/within tier/);
+    expect(screen.queryByText(/^next:/)).not.toBeInTheDocument();
   });
 
-  it("renders next-tier caption when there is a next tier", () => {
-    render(<OgCard report={fixture()} />);
-    expect(
-      screen.getByText("next: Staff Engineer · 8 pts"),
-    ).toBeInTheDocument();
-  });
-
-  it("omits next-tier caption at Principal", () => {
+  it("says Top tier at Principal", () => {
     const r = fixture({
       tier: {
         name: "Principal Engineer",
@@ -82,7 +79,7 @@ describe("OgCard", () => {
       },
     });
     render(<OgCard report={r} />);
-    expect(screen.queryByText(/^next:/)).not.toBeInTheDocument();
+    expect(screen.getByText("Top tier")).toBeInTheDocument();
   });
 
   it("renders brand mark", () => {
