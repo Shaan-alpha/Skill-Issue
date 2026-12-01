@@ -1,7 +1,7 @@
 "use client";
 
 import { Collapsible } from "@base-ui/react/collapsible";
-import { m } from "framer-motion";
+import { m, useReducedMotionConfig } from "framer-motion";
 import { useEffect, useRef } from "react";
 import {
   ArrowLeft,
@@ -176,6 +176,10 @@ export function ResultsView({
   // keying on the report identity reports once per analysis — a genuinely new
   // report (different user or a refreshed run) still fires.
   const reportedRef = useRef<string | null>(null);
+  // Framer's reducedMotion="user" skips transforms and layout, not the
+  // ring's strokeDashoffset sweep: with reduced motion the ring starts at the
+  // score instead of sweeping to it.
+  const reduceMotion = useReducedMotionConfig();
   useEffect(() => {
     if (!report) return;
     const reportKey = `${report.username}:${report.generated_at}`;
@@ -317,7 +321,7 @@ export function ResultsView({
                   stroke="currentColor"
                   strokeWidth="4"
                   strokeDasharray={552.92}
-                  initial={{ strokeDashoffset: 552.92 }}
+                  initial={reduceMotion ? false : { strokeDashoffset: 552.92 }}
                   animate={{ strokeDashoffset: 552.92 * (1 - report.total / 100) }}
                   transition={{ duration: 1.2, ease: "easeOut", delay: 0.1 }}
                   className="text-accent"
