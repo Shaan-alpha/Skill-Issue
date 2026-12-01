@@ -28,6 +28,7 @@ Pass a report on from anywhere, and show your tier on your GitHub profile. **No 
 
 ### Internal
 - One database change: a flag for the opt-in badge. Each night badge owners refresh first, and a run refreshes as many saved analyses as it has time for instead of 25.
+- The Permissions-Policy header no longer names `interest-cohort`, a retired Chrome feature that logged a warning on every page.
 
 ## [1.1.0] — 2026-12-01
 
