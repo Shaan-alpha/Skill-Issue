@@ -20,28 +20,31 @@ export function CardActions({ imageUrl, pageUrl }: Props) {
     setTimeout(() => setToast(null), 2500);
   }
 
-  async function copyPng() {
+  function copyPng() {
+    if (
+      !navigator.clipboard ||
+      !("write" in navigator.clipboard) ||
+      typeof window.ClipboardItem === "undefined"
+    ) {
+      flash("Copy not supported — use Download");
+      return;
+    }
     setBusy(true);
-    try {
-      const r = await fetch(imageUrl, { cache: "no-store" });
-      const blob = await r.blob();
-      if (
-        "write" in navigator.clipboard &&
-        typeof window.ClipboardItem !== "undefined"
-      ) {
-        await navigator.clipboard.write([
-          new window.ClipboardItem({ "image/png": blob }),
-        ]);
+    // The write starts inside the click, with the image still downloading:
+    // WebKit only allows a clipboard write that begins during the gesture, so
+    // awaiting the download first made every Safari copy fail. A failed
+    // download rejects the item instead of copying an error body as a PNG.
+    const png = fetch(imageUrl, { cache: "no-store" }).then((r) =>
+      r.ok ? r.blob() : Promise.reject(new Error(`image request failed: ${r.status}`)),
+    );
+    navigator.clipboard
+      .write([new window.ClipboardItem({ "image/png": png })])
+      .then(() => {
         trackShareCardCopied({ method: "png_clipboard" });
         flash("PNG copied to clipboard");
-      } else {
-        flash("Copy not supported — use Download");
-      }
-    } catch {
-      flash("Copy failed");
-    } finally {
-      setBusy(false);
-    }
+      })
+      .catch(() => flash("Copy failed"))
+      .finally(() => setBusy(false));
   }
 
   async function copyUrl() {
