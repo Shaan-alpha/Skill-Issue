@@ -67,3 +67,54 @@ async def test_migration_creates_all_tables(test_database_url, monkeypatch):
         tables.intersection({"users", "sessions", "analyses", "analysis_runs", "narratives"})
         == set()
     )
+
+
+@pytest.mark.asyncio
+async def test_migration_adds_badge_enabled_and_drops_it_on_downgrade(
+    test_database_url, monkeypatch
+):
+    """v1.2.0: the opt-in README badge flag, off unless its owner turns it on."""
+    monkeypatch.setenv("DATABASE_DIRECT_URL", test_database_url)
+    os.environ["DATABASE_DIRECT_URL"] = test_database_url
+    loop = asyncio.get_event_loop()
+
+    engine = create_async_engine(test_database_url, connect_args={"statement_cache_size": 0})
+    async with engine.begin() as conn:
+        await conn.execute(text("DROP SCHEMA public CASCADE"))
+        await conn.execute(text("CREATE SCHEMA public"))
+    await engine.dispose()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        await loop.run_in_executor(pool, _run_alembic, "upgrade", "head")
+
+    engine = create_async_engine(test_database_url, connect_args={"statement_cache_size": 0})
+    async with engine.begin() as conn:
+        columns = await conn.run_sync(
+            lambda c: {col["name"]: col for col in inspect(c).get_columns("analyses")}
+        )
+        await conn.execute(
+            text("INSERT INTO users (github_id, github_login) VALUES (1, 'octocat')")
+        )
+        await conn.execute(
+            text("INSERT INTO analyses (user_id, target_login) SELECT id, 'octocat' FROM users")
+        )
+        enabled = (await conn.execute(text("SELECT badge_enabled FROM analyses"))).scalar_one()
+    await engine.dispose()
+    assert "badge_enabled" in columns
+    assert columns["badge_enabled"]["nullable"] is False
+    assert enabled is False
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        await loop.run_in_executor(pool, _run_alembic, "downgrade", "20260525_0002")
+
+    engine = create_async_engine(test_database_url, connect_args={"statement_cache_size": 0})
+    async with engine.connect() as conn:
+        names = await conn.run_sync(
+            lambda c: {col["name"] for col in inspect(c).get_columns("analyses")}
+        )
+    await engine.dispose()
+    assert "badge_enabled" not in names
+
+    # Leave the schema empty, as the test above does, for the fixtures that follow.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        await loop.run_in_executor(pool, _run_alembic, "downgrade", "base")

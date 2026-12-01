@@ -31,6 +31,12 @@ async def test_upsert_insert_new_analysis(db):
     assert a.is_public is False
 
 
+async def test_a_new_analysis_has_its_badge_off(db):
+    u = await _user(db)
+    a = await upsert_analysis(db, user_id=u.id, target_login="octocat", target_github_id=583231)
+    assert a.badge_enabled is False
+
+
 async def test_upsert_returns_existing_on_same_user_target(db):
     u = await _user(db)
     a1 = await upsert_analysis(db, user_id=u.id, target_login="o")

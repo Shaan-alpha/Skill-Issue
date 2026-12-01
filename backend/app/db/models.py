@@ -13,6 +13,7 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -84,6 +85,10 @@ class Analysis(Base):
     target_github_id: Mapped[int | None] = mapped_column(BigInteger)
     is_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     share_slug: Mapped[str | None] = mapped_column(Text, unique=True)
+    # v1.2.0: the README badge shows this analysis only while its owner has it on.
+    badge_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     latest_run_id: Mapped[int | None] = mapped_column(
         BigInteger,
         ForeignKey(
