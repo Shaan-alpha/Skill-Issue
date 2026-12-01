@@ -19,9 +19,14 @@ describe("legal pages", () => {
   });
 
   // The page's Changes section promises the date reflects the latest version.
-  it("privacy page dates its v1.0.16 revision", () => {
+  it("privacy page dates its v1.2.0 revision", () => {
     render(<PrivacyPage />);
-    expect(screen.getByText(/Last updated 2026-10-14/)).toBeInTheDocument();
+    expect(screen.getByText(/Last updated 2026-12-02/)).toBeInTheDocument();
+  });
+
+  it("privacy page explains the opt-in README badge", () => {
+    render(<PrivacyPage />);
+    expect(screen.getByText(/README badge/)).toBeInTheDocument();
   });
 
   it("terms page shows its heading and the governing law", () => {

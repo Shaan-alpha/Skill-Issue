@@ -71,7 +71,7 @@ describe("a report while the session is still loading", () => {
 
   it("keeps the report on screen and holds the sign-in line in place", () => {
     renderWhileTheSessionLoads(
-      <ResultsView report={report} username="octocat" analysisId={null} initialShareSlug={null} />,
+      <ResultsView report={report} username="octocat" own={null} />,
     );
 
     expect(screen.queryByText("page skeleton")).not.toBeInTheDocument();

@@ -12,15 +12,18 @@ export const MENU_ITEM =
   "flex min-h-11 w-full cursor-pointer select-none items-center gap-2 rounded-lg px-3 text-left text-sm text-foreground outline-none data-[highlighted]:bg-white/10";
 
 // The report's one Share control, for every visitor (v1.2.0). `children` adds
-// the signed-in owner's items: their snapshot link and README badge.
+// the signed-in owner's items (their snapshot link and README badge), and
+// `notice` carries the owner's messages into the same live region.
 export function ShareMenu({
   report,
   url,
   children,
+  notice,
 }: {
   report: Report;
   url: string;
   children?: ReactNode;
+  notice?: string;
 }) {
   const [status, setStatus] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -59,7 +62,7 @@ export function ShareMenu({
   return (
     <div className="flex items-center gap-2">
       <span role="status" aria-live="polite" className="max-w-[16rem] text-xs text-muted-foreground [overflow-wrap:anywhere]">
-        {status}
+        {notice || status}
       </span>
       <Menu.Root>
         <Menu.Trigger className="glass glass-hover relative tap-target inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium">

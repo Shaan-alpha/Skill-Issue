@@ -52,7 +52,7 @@ function Host({ mode }: { mode: "visible" | "hidden" }) {
   return (
     <LazyMotion features={domAnimation}>
       <Activity mode={mode}>
-        <ResultsView report={report} username="octocat" analysisId={null} initialShareSlug={null} />
+        <ResultsView report={report} username="octocat" own={null} />
       </Activity>
     </LazyMotion>
   );

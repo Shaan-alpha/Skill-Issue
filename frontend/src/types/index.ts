@@ -110,6 +110,15 @@ export interface MeAnalysesResponse {
   total: number;
 }
 
+// The signed-in viewer's saved analysis of the profile on screen (v1.2.0).
+// A snapshot link is live when `isPublic`; a revoked one keeps its slug.
+export interface OwnAnalysis {
+  id: number;
+  isPublic: boolean;
+  shareSlug: string | null;
+  badgeEnabled: boolean;
+}
+
 export interface ShareResponse {
   share_slug: string;
   share_url: string;

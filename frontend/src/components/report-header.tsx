@@ -1,13 +1,14 @@
 "use client";
 
-import { use, type ReactNode } from "react";
+import { Suspense, use } from "react";
 import { io } from "next/cache";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { OwnerShare } from "@/components/owner-share";
 import { ShareMenu } from "@/components/share-menu";
 import { analyzedAgo } from "@/lib/time";
-import type { Report } from "@/types";
+import type { OwnAnalysis, Report } from "@/types";
 
 // Whose report this is: their avatar, name and login, and how fresh it is.
 // Reports stored before v1.1.0 carry no name or avatar, so the login stands
@@ -16,14 +17,14 @@ export function ReportHeader({
   report,
   creator,
   shareUrl,
-  ownerItems,
+  own,
 }: {
   report: Report;
   creator: boolean;
   // The page's own address: the public report, or a shared snapshot.
   shareUrl: string;
-  // The signed-in owner's Share-menu items (v1.2.0).
-  ownerItems?: ReactNode;
+  // The signed-in viewer's saved analysis of this profile (v1.2.0).
+  own?: OwnAnalysis | null;
 }) {
   // The relative time is read at request time, never captured in a static
   // shell; it may still tick over between server render and hydration.
@@ -71,9 +72,15 @@ export function ReportHeader({
               CREATOR · SKILL ISSUE
             </Badge>
           )}
-          <ShareMenu report={report} url={shareUrl}>
-            {ownerItems}
-          </ShareMenu>
+          {own ? (
+            // The owner's part reads the session; until it answers the plain
+            // menu stands in, so the report never waits on it.
+            <Suspense fallback={<ShareMenu report={report} url={shareUrl} />}>
+              <OwnerShare report={report} url={shareUrl} own={own} />
+            </Suspense>
+          ) : (
+            <ShareMenu report={report} url={shareUrl} />
+          )}
           <Link
             href={`https://github.com/${login}`}
             target="_blank"

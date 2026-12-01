@@ -16,7 +16,7 @@ import dynamic from "next/dynamic";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress, ProgressLabel } from "@/components/ui/progress";
 import { SearchBar } from "@/components/search-bar";
-import { Opportunity, Report, ScoreResult } from "@/types";
+import { Opportunity, OwnAnalysis, Report, ScoreResult } from "@/types";
 import { pointsToNextChip } from "@/lib/tier";
 import { PositionBar } from "@/components/position-bar";
 import { ReportHeader } from "@/components/report-header";
@@ -206,16 +206,15 @@ interface ResultsViewProps {
   sharedNarrative?: boolean; // Task 25/26 — skip live SSE stream on share pages
   // What the Share menu shares: the public report unless the page says otherwise.
   shareUrl?: string;
-  analysisId?: number | null;
-  initialShareSlug?: string | null;
+  // The signed-in viewer's saved analysis of this profile (v1.2.0).
+  own?: OwnAnalysis | null;
 }
 
 export function ResultsView({
   report,
   sharedNarrative,
   shareUrl,
-  analysisId,
-  initialShareSlug,
+  own,
 }: ResultsViewProps) {
   // `cacheComponents: true` makes Next 16 hide this route behind
   // React's <Activity> rather than unmounting it, and every effect re-runs on
@@ -240,7 +239,6 @@ export function ResultsView({
     });
   }, [report]);
 
-  const canonicalUsername = report.username;
   const creator = isCreator(report.username);
   const searchHeadingId = useId();
   const { breakdown } = report;
@@ -290,6 +288,7 @@ export function ResultsView({
           report={report}
           creator={creator}
           shareUrl={shareUrl ?? reportUrl(report.username)}
+          own={sharedNarrative ? null : own}
         />
 
         {/* Saving and sharing are for a signed-in viewer; a shared view has
@@ -298,11 +297,7 @@ export function ResultsView({
             not go with it. */}
         {!sharedNarrative && (
           <Suspense fallback={null}>
-            <SaveShareControls
-              analysisId={analysisId ?? null}
-              initialShareSlug={initialShareSlug ?? null}
-              username={canonicalUsername}
-            />
+            <SaveShareControls />
           </Suspense>
         )}
 

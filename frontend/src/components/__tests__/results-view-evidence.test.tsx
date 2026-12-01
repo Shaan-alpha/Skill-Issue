@@ -53,7 +53,7 @@ const report: Report = {
 function renderReport() {
   render(
     <LazyMotion features={domAnimation}>
-      <ResultsView report={report} username="octocat" analysisId={null} initialShareSlug={null} />
+      <ResultsView report={report} username="octocat" own={null} />
     </LazyMotion>,
   );
 }
@@ -118,7 +118,7 @@ describe("level-up card", () => {
   it("offers a signed-out visitor sign-in, but never on a shared view", () => {
     const { unmount } = render(
       <LazyMotion features={domAnimation}>
-        <ResultsView report={report} username="octocat" analysisId={null} initialShareSlug={null} />
+        <ResultsView report={report} username="octocat" own={null} />
       </LazyMotion>,
     );
     expect(screen.getByText("Sign in to save this report and see it change")).toBeInTheDocument();
@@ -159,7 +159,7 @@ describe("not yet rows", () => {
   function renderWithMissed() {
     render(
       <LazyMotion features={domAnimation}>
-        <ResultsView report={withMissed} username="octocat" analysisId={null} initialShareSlug={null} />
+        <ResultsView report={withMissed} username="octocat" own={null} />
       </LazyMotion>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Why 14 of 30 points in Repo Quality" }));
