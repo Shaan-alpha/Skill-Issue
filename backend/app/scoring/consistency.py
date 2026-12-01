@@ -1,8 +1,8 @@
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 
-from app.models import Evidence, Profile, ScoreResult
-from app.scoring.base import make_result
+from app.models import Evidence, Opportunity, Profile, ScoreResult
+from app.scoring.base import count_of, make_result
 
 MAX_POINTS = 10
 ONE_YEAR = timedelta(days=365)
@@ -14,6 +14,8 @@ CADENCE_WINDOW = timedelta(days=30)
 # A gap this long is a dry spell. A stretch shorter than this can't contain
 # one, so it is never judged on its own.
 DRY_SPELL_DAYS = 60
+# Commit days in the last year that make for high volume.
+_HIGH_VOLUME_DAYS = 30
 
 
 def _aware(d: datetime) -> datetime:
@@ -93,6 +95,57 @@ def _cadence_met(
     return True
 
 
+def _known_gap(
+    profile: Profile, dates: list[datetime], year_ago: datetime, now: datetime
+) -> int | None:
+    """The longest gap the dry-spell rule judged, or None where the commits
+    read can't say it: before `commit_history_complete_since` some went unread,
+    so only the stretch after it is stated, and only once it is long enough to
+    hold a dry spell, as `_dry_spell_evidence` judges."""
+    window_start = max(year_ago, _aware(profile.account_created_at))
+    complete_since = profile.commit_history_complete_since
+    if complete_since is None or _aware(complete_since) <= window_start:
+        return _longest_gap(window_start, dates, now)
+    start = _aware(complete_since)
+    if (now - start).days < DRY_SPELL_DAYS:
+        return None
+    return _longest_gap(start, dates, now)
+
+
+def _missed(
+    profile: Profile, dates: list[datetime], year_ago: datetime, now: datetime
+) -> list[Opportunity]:
+    """Each signal as what time brings, with where the profile stands; the
+    caller drops the earned ones. None of them can be hurried into a route."""
+    gap = _known_gap(profile, dates, year_ago, now) if dates else None
+    complete_since = profile.commit_history_complete_since
+    floor = "at least " if complete_since is not None and _aware(complete_since) > year_ago else ""
+    more = count_of(_HIGH_VOLUME_DAYS - len(dates), "more day", "more days")
+    return [
+        Opportunity(
+            signal="active_cadence",
+            points=4,
+            action=f"Commit in each {CADENCE_WINDOW.days}-day period for the next three months",
+            effort="time",
+        ),
+        Opportunity(
+            signal="low_dry_spell",
+            points=3,
+            action=f"Keep committing: a gap of {DRY_SPELL_DAYS}+ days has to leave the "
+            "one-year window",
+            now=f"longest gap: {_days(gap)}" if gap is not None else None,
+            effort="time",
+        ),
+        Opportunity(
+            signal="high_volume",
+            points=3,
+            action=f"Commit on {more} this year",
+            now=f"{floor}{len(dates)} of {_HIGH_VOLUME_DAYS} days",
+            effort="time",
+        ),
+    ]
+
+
 def _fallback_note(profile: Profile) -> str:
     """Where the commit days came from when GitHub's contribution data didn't
     answer: the commit sample of the most recently pushed own repositories."""
@@ -128,7 +181,12 @@ def score(profile: Profile) -> ScoreResult:
     year_ago = now - ONE_YEAR
     dates = sorted(d for d in map(_aware, profile.commit_dates) if d > year_ago)
     if not dates:
-        return make_result(points=0, max_points=MAX_POINTS, evidence=evidence)
+        return make_result(
+            points=0,
+            max_points=MAX_POINTS,
+            evidence=evidence,
+            missed=_missed(profile, dates, year_ago, now),
+        )
 
     # 1. A commit in each of the last three 30-day periods -> 4 pts
     if _cadence_met(dates, now, profile.commit_history_complete_since, profile.account_created_at):
@@ -148,7 +206,7 @@ def score(profile: Profile) -> ScoreResult:
         points += 3
 
     # 3. >= 30 commit days over the last 12 months -> 3 pts
-    if len(dates) >= 30:
+    if len(dates) >= _HIGH_VOLUME_DAYS:
         where = (
             " across public repositories"
             if profile.commit_activity_scope == "all_public_repos"
@@ -180,4 +238,6 @@ def score(profile: Profile) -> ScoreResult:
             )
         )
 
-    return make_result(points=points, max_points=MAX_POINTS, evidence=evidence)
+    earned = {e.signal for e in evidence}
+    missed = [m for m in _missed(profile, dates, year_ago, now) if m.signal not in earned]
+    return make_result(points=points, max_points=MAX_POINTS, evidence=evidence, missed=missed)

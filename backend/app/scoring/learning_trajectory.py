@@ -1,9 +1,49 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
-from app.models import Evidence, Profile, ScoreResult
-from app.scoring.base import make_result
+from app.models import Evidence, Opportunity, Profile, Repo, ScoreResult
+from app.scoring.base import count_of, make_result
 
 MAX_POINTS = 10
+# New non-fork repositories in the last year that count as growth.
+_GROWTH_REPOS = 3
+
+
+def _turns_three(created: datetime) -> date:
+    """The account's third anniversary. One made on 29 February turns three on
+    1 March, the day its age passes three years."""
+    day = created.date()
+    try:
+        return day.replace(year=day.year + 3)
+    except ValueError:
+        return date(day.year + 3, 3, 1)
+
+
+def _missed(profile: Profile, new_repos: list[Repo]) -> list[Opportunity]:
+    """Each signal as a move, with where the profile stands; the caller drops
+    the earned ones. Age and a second year of commits come only with time."""
+    more = count_of(_GROWTH_REPOS - len(new_repos), "more project", "more projects")
+    return [
+        Opportunity(
+            signal="account_longevity",
+            points=3,
+            action="Comes with time: the account turns three on "
+            f"{_turns_three(profile.account_created_at).isoformat()}",
+            effort="time",
+        ),
+        Opportunity(
+            signal="repo_growth",
+            points=3,
+            action=f"Start {more} this year",
+            now=f"{len(new_repos)} of {_GROWTH_REPOS} this year",
+            effort="project",
+        ),
+        Opportunity(
+            signal="yoy_activity",
+            points=4,
+            action="Comes with time: commits in two consecutive years",
+            effort="time",
+        ),
+    ]
 
 
 def score(profile: Profile) -> ScoreResult:
@@ -27,7 +67,7 @@ def score(profile: Profile) -> ScoreResult:
     # 2. Significant growth in repository count in the last year (+3 repos) -> 3 pts
     one_year_ago = now - timedelta(days=365)
     new_repos = [r for r in profile.repos if not r.is_fork and r.created_at > one_year_ago]
-    if len(new_repos) >= 3:
+    if len(new_repos) >= _GROWTH_REPOS:
         evidence.append(
             Evidence(
                 signal="repo_growth",
@@ -59,4 +99,6 @@ def score(profile: Profile) -> ScoreResult:
         )
         points += 4
 
-    return make_result(points=points, max_points=MAX_POINTS, evidence=evidence)
+    earned = {e.signal for e in evidence}
+    missed = [m for m in _missed(profile, new_repos) if m.signal not in earned]
+    return make_result(points=points, max_points=MAX_POINTS, evidence=evidence, missed=missed)
