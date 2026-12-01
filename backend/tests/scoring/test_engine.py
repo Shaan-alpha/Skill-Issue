@@ -63,3 +63,20 @@ async def test_a_prolific_licensed_portfolio_earns_licence_majority() -> None:
     assert report.tier.name in {"Professional Developer", "Senior Engineer", "Staff Engineer"}
     signals = [e.signal for e in report.breakdown.repo_quality.evidence]
     assert "license_majority" in signals
+
+
+@pytest.mark.asyncio
+async def test_the_report_carries_the_level_up_and_who_it_is_about() -> None:
+    profile = _profile("profile_senior.json")
+    profile.display_name = "Sam Senior"
+    profile.avatar_url = "https://avatars.githubusercontent.com/u/1?v=4"
+    gh = AsyncMock()
+    gh.get_review_depth.return_value = 0
+
+    report = await run_scoring_engine(profile, gh)
+
+    assert report.level_up is not None
+    assert report.level_up.target_tier == report.tier.next_tier
+    assert report.level_up.pts_needed == report.tier.pts_to_next
+    assert report.display_name == "Sam Senior"
+    assert report.avatar_url == "https://avatars.githubusercontent.com/u/1?v=4"

@@ -24,6 +24,7 @@ from app.scoring import (
 )
 from app.scoring.badges import compute_badges
 from app.scoring.depth import enrich_for_tier
+from app.scoring.route import level_up_for
 from app.scoring.tiers import assign_tier
 
 if TYPE_CHECKING:
@@ -57,9 +58,12 @@ async def run_scoring_engine(profile: Profile, gh: GitHubClient) -> Report:
 
     return Report(
         username=profile.username,
+        display_name=profile.display_name,
+        avatar_url=profile.avatar_url,
         tier=final_tier_info,
         badges=badges,
         breakdown=final_breakdown,
         total=final_total,
         generated_at=datetime.now(UTC),
+        level_up=level_up_for(final_breakdown, final_tier_info),
     )
