@@ -21,11 +21,7 @@ async function SharedContent({ params }: { params: Promise<{ slug: string }> }) 
   return (
     <>
       <div className="mb-6">
-        <ShareAttribution
-          login={data.owner.login}
-          avatarUrl={data.owner.avatar_url}
-          cardHref={`/u/${encodeURIComponent(data.report.username)}/card`}
-        />
+        <ShareAttribution login={data.owner.login} avatarUrl={data.owner.avatar_url} />
       </div>
       <ResultsView
         report={data.report}
@@ -37,9 +33,11 @@ async function SharedContent({ params }: { params: Promise<{ slug: string }> }) 
   );
 }
 
+// A screen tall, like the report it stands in for: shorter, the site footer
+// painted inside the viewport and jumped away when the snapshot streamed in.
 function SharedSkeleton() {
   return (
-    <div className="space-y-6" aria-hidden="true">
+    <div className="min-h-screen space-y-6" aria-hidden="true">
       <div className="h-12 w-64 rounded-lg bg-white/5" />
       <div className="h-96 rounded-2xl bg-white/5" />
     </div>
