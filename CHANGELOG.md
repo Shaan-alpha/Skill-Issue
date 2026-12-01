@@ -12,22 +12,24 @@ Every version listed here must correspond to a slice in [`PLAN.md`](./PLAN.md) w
 
 ## [1.2.0] — 2026-12-02
 
-Pass a report on from anywhere, and show your tier on your GitHub profile. **No scores change.**
+Anyone can share a report now, and you can show your tier on your GitHub profile. **No scores change.**
 
 ### Added
-- **A Share button on every report, for everyone.** Copy the link, use your phone's share sheet, post it to X or LinkedIn, or open the share card. Until now only a signed-in owner could share.
-- **A README badge for your GitHub profile.** On your own report, signed in, the Share menu has "README badge". Turn it on and copy the snippet: it shows your tier and score and links to your report. It refreshes each night, and nothing shows until you turn it on.
+- **A Share button on every report, for everyone.** Copy the link, use your phone's share sheet, post it to X or LinkedIn, or open the share card. Until now you had to be signed in.
+- **A README badge for your GitHub profile.** Sign in, open your own report and choose "README badge…" in the Share menu. Turn it on and paste the snippet into your profile README: it shows your tier and score, links to your report and refreshes each night. Until you turn it on, it reads only "analyze →".
 
 ### Changed
-- **Snapshot links survive a revoke.** Revoking now asks first, a live link can be copied again, and sharing a revoked report again brings back the same link, so copies of it work again.
-- **Your snapshot link lives in the Share menu** with everything else, instead of a row of its own.
+- **A revoked public link can come back.** Revoking asks first, a live link can be copied again, and creating a revoked link again restores the same address, so copies already shared work again.
+- **Your public link lives in the Share menu** with everything else, instead of a row of its own. On Safari, creating it copies it too.
+- **If copying fails, the link stays on screen**, ready to select and copy, until you dismiss it.
 - **Deleting a shared analysis says what stops working:** its public link and, for your own profile, your README badge.
 
 ### Fixed
-- **Your own report offers your snapshot link and badge however many reports you've saved.** Past your 20 most recent, the share controls used to go missing.
+- **The Share menu finds your saved analysis however many you have.** Past your 20 most recent, a report's public link and badge controls went missing.
+- **A shared report no longer jumps as it loads**, and offers "Share card" once, in its Share menu.
 
 ### Internal
-- One database change: a flag for the opt-in badge. Each night badge owners refresh first, and a run refreshes as many saved analyses as it has time for instead of 25.
+- One database change: a flag for the opt-in badge, and an index for the badge's lookup. Each night analyses with a badge on refresh first, a run refreshes as many saved analyses as it has time for instead of 25, and it saves each one as it goes.
 - The Permissions-Policy header no longer names `interest-cohort`, a retired Chrome feature that logged a warning on every page.
 
 ## [1.1.0] — 2026-12-01

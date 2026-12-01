@@ -1251,19 +1251,20 @@ The narrative-mode CHECK constraint was a third drift in the same family — the
 
 **Design spec:** [`docs/superpowers/specs/2026-12-02-v1.2.0-share-everywhere-design.md`](./docs/superpowers/specs/2026-12-02-v1.2.0-share-everywhere-design.md) · **Plan:** [`docs/superpowers/plans/2026-12-02-v1.2.0-share-everywhere.md`](./docs/superpowers/plans/2026-12-02-v1.2.0-share-everywhere.md)
 
-**Rulings (Shaan, 2026-12-02):** the backend draws the badge (approach A); you sign in to get your badge, and it shows data only once you turn it on, since a live badge would reveal that someone uses Skill Issue; the snapshot link moves into the Share menu.
+**Rulings (Shaan, 2026-12-02):** the backend draws the badge (approach A); you sign in to get your badge, and it shows data only once you turn it on, since a live badge would reveal that someone uses Skill Issue; the public link (called "snapshot link" until the release's final review) moves into the Share menu. The spec's §9 lists what changed at release.
 
 **Delivered (11 tasks, inline, each test-first; ledger in the gitignored `.superpowers/sdd/2026-12-02-v1.2.0-share-everywhere/`):**
-- **Share menu for every visitor:** copy link, the phone's share sheet where the browser has one, X, LinkedIn, the share card; the page's own address (the report, or a snapshot on `/share`).
-- **Snapshot links survive (F-09):** revoking keeps the slug and only makes the link private; creating it again restores the same address; revoking asks first; a live link can be copied again; deleting an analysis with a live link (or a badge) says so, and deletes are recorded in PostHog.
-- **README badge:** `GET /badge/<login>.svg` (a Next.js route passing the backend's image and cache headers through, the neutral badge when the backend fails). The backend reads only the owner's own saved analysis with `badge_enabled` on, never analyses or calls GitHub, never writes, has no rate limiter, and always answers with an image. Text is measured with shields.io's 11 px Verdana widths; the right half takes the tier's share-card colour with dark text. Cache: a data badge 10 minutes on the CDN, a neutral one 1 minute, 5 minutes for GitHub's proxy.
-- **Data:** `analyses.badge_enabled` (migration `20261202_0003`); `POST`/`DELETE /analyses/{id}/badge`; `GET /me/analyses/by-target/{login}`, which the report page now asks directly instead of scanning the first 20 saved analyses.
-- **Nightly refresh:** badge owners first, then own profiles, then the rest; a run is bound by its 240 s deadline (cap 500) instead of 25.
+- **Share menu for every visitor:** copy link, the phone's share sheet where the browser has one, X, LinkedIn, the share card; the page's own address (the report, or the public link's `/share` page). Messages show one at a time at the foot of the screen; a failed copy keeps its link there, selectable, until dismissed. Shares are recorded once they happen.
+- **Public links survive (F-09):** revoking keeps the slug and only makes the link private; creating it again restores the same address; revoking asks first; a live link can be copied again; creating one copies it within the tap (Safari); deleting an analysis with a live link (or a badge) says so, and deletes are recorded in PostHog.
+- **README badge:** `GET /badge/<login>.svg`, a Next.js route passing the backend's image and `Cache-Control` through and setting its own `Vercel-CDN-Cache-Control` from the backend's `X-Badge-CDN-Max-Age` (Vercel's edge keeps the CDN header for itself), with the neutral badge when the backend fails. The backend reads only the owner's own saved analysis with `badge_enabled` on, through a partial index, gives up after 3 s, never analyses or calls GitHub, never writes, has no rate limiter, and always answers with an image. Text is measured with shields.io's 11 px Verdana widths; the right half takes the tier's share-card colour with dark text, held to the frontend's palette by a test. Cache: a data badge 10 minutes on the CDN and 5 for GitHub's proxy, a neutral one 1 minute at each.
+- **Data:** `analyses.badge_enabled` and `idx_analyses_badge_target` (migration `20261202_0003`); `POST`/`DELETE /analyses/{id}/badge`; `GET /me/analyses/by-target/{login}`, which the report page now asks directly instead of scanning the first 20 saved analyses.
+- **Nightly refresh:** badge owners first, then own profiles, then the rest; a run is bound by its 240 s deadline (cap 500) instead of 25, commits each row as it lands, and gives each row a live analysis's time limit.
+- **Shared page:** its attribution says only who shared it, in its own landmark, and its skeleton holds a screen so the footer doesn't jump.
 
 **Exit criteria:**
 - [x] Every change test-first; backend against a real Postgres (0 skipped); frontend vitest, tsc, ESLint (no output), production build.
-- [ ] Chrome sweep of the production build with the Share menu open; a data badge and the neutral one rendered.
-- [ ] Fresh-context whole-branch review; its Critical and Important findings fixed test-first.
+- [x] Chrome sweep of the production build with the Share menu open; a data badge and the neutral one rendered; the signed-in owner flow and a public link's page driven on a local session.
+- [x] Fresh-context whole-branch review and a quality/AI-slop audit; their Critical (none) and Important findings fixed test-first.
 - [ ] Migration `20261202_0003` applied to production by Shaan before the merge; PR checks green and merged; prod smoke: `/health` 1.2.0, the neutral badge and its headers, the menu, Shaan's badge turned on, revoke and re-create on a throwaway report.
 - [ ] `CHANGELOG.md` `[1.2.0]`; tag `v1.2.0`; GitHub Release published by `release.yml`.
 
