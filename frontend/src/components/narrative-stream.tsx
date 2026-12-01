@@ -131,13 +131,13 @@ export function NarrativeStream({ username, mode }: NarrativeStreamProps) {
             </div>
 
             {isFallback ? (
-              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-yellow-500/10 border border-yellow-500/20 text-yellow-400 font-mono text-[10px] uppercase tracking-wider animate-pulse motion-reduce:animate-none">
+              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-yellow-500/10 border border-yellow-500/20 text-yellow-400 font-mono text-[10px] uppercase tracking-wider">
                 <WifiOff className="w-3 h-3" />
                 <span>Narrator Offline (Fallback Mode)</span>
               </div>
             ) : (
               status === "streaming" && (
-                <div className="flex items-center gap-1.5 text-accent animate-pulse motion-reduce:animate-none">
+                <div className="flex items-center gap-1.5 text-accent">
                   <Loader2 className="w-3 h-3 animate-spin" />
                   <span className="text-[10px] uppercase font-semibold tracking-wider">
                     Analyzing
@@ -191,7 +191,7 @@ export function NarrativeStream({ username, mode }: NarrativeStreamProps) {
               status === "streaming" && (
                 <div className="flex flex-col items-center justify-center py-8 text-center space-y-2">
                   <div className="w-6 h-6 rounded-full border-2 border-accent border-t-transparent animate-spin" />
-                  <div className="text-xs text-muted-foreground animate-pulse motion-reduce:animate-none">
+                  <div className="text-xs text-muted-foreground">
                     Examining commit patterns and engineering depth...
                   </div>
                 </div>
