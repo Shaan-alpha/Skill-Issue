@@ -30,7 +30,7 @@ export default function AnalysisError({
             limited — give it a moment and try again.
           </p>
           {error.digest ? (
-            <p className="pt-2 text-xs uppercase tracking-widest text-muted-foreground/60">
+            <p className="pt-2 text-xs uppercase tracking-widest text-muted-foreground">
               Ref: {error.digest}
             </p>
           ) : null}

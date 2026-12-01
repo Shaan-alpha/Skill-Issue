@@ -44,7 +44,7 @@ const NarrativeCard = dynamic(
           <div>
             <h2 className="text-lg font-bold tracking-tight text-white flex items-center gap-2">
               <span>Executive Overview</span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-accent/20 text-accent font-mono font-normal">
+              <span aria-hidden="true" className="text-xs px-2 py-0.5 rounded-full bg-accent/20 text-accent font-mono font-normal">
                 AI
               </span>
             </h2>
@@ -129,7 +129,7 @@ function ScoreItem({ title, result, icon, description, delay }: ScoreCardProps) 
       <Card className="glass glass-hover h-full border-none shadow-none">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-            {title}
+            <h3>{title}</h3>
           </CardTitle>
           <div className="h-4 w-4 text-accent" aria-hidden="true">{icon}</div>
         </CardHeader>
@@ -334,7 +334,7 @@ export function ResultsView({
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
                 {pointsToNextChip(report.tier)}
               </div>
-              <p className="break-all pt-1 text-xs text-muted-foreground/70">
+              <p className="break-all pt-1 text-xs text-muted-foreground">
                 ID · SKILL-ISSUE-{report.username.toUpperCase()}-01
               </p>
             </div>

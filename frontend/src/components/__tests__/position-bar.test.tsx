@@ -68,6 +68,15 @@ describe("PositionBar", () => {
     );
   });
 
+  // axe (serious, aria-progressbar-name): a progressbar needs a name of its
+  // own; aria-valuetext carries the detail, not the name.
+  it("names the ladder for assistive technology", () => {
+    renderBar(senior, 78);
+    expect(
+      screen.getByRole("progressbar", { name: "Position on the tier ladder" }),
+    ).toBeInTheDocument();
+  });
+
   it("says Top tier at Principal", () => {
     renderBar(principal, 100);
     expect(screen.getByText("Top tier")).toBeInTheDocument();

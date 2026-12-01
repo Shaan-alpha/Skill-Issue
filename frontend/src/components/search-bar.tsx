@@ -101,7 +101,7 @@ export function SearchBar({ autoFocus = false }: { autoFocus?: boolean } = {}) {
       </form>
       <p
         className={`min-h-[1.25rem] text-xs ${
-          error ? "text-destructive-foreground/80" : "text-muted-foreground/50"
+          error ? "text-destructive-foreground/80" : "text-muted-foreground"
         }`}
         aria-live="polite"
       >

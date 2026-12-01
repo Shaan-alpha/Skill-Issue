@@ -32,6 +32,7 @@ export function PositionBar({ tier, total }: PositionBarProps) {
       </div>
       <div
         role="progressbar"
+        aria-label="Position on the tier ladder"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={total}

@@ -57,6 +57,23 @@ function renderReport() {
   );
 }
 
+describe("score card headings", () => {
+  // The six bucket titles were plain text, so heading navigation in a screen
+  // reader skipped from "Scoring Matrix" past every card.
+  it("titles each bucket card with a level-3 heading", () => {
+    renderReport();
+    const names = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    expect(names).toEqual([
+      "Repo Quality",
+      "Engineering Maturity",
+      "OSS & Collaboration",
+      "Consistency",
+      "Recruiter Signal",
+      "Learning Trajectory",
+    ]);
+  });
+});
+
 describe("score card evidence", () => {
   it("offers the evidence behind each card's points", () => {
     renderReport();
