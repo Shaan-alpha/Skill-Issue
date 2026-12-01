@@ -145,11 +145,14 @@ class Profile(BaseModel):
     workflow_counts: dict[str, int] = Field(default_factory=dict)
     review_avg_comments: int | None = None
     cross_repo_contribution_count: int | None = None
-    # Whether GitHub answered the queries the external signals come from. When
-    # it refuses one (very active accounts hit its resource limits), ingestion
-    # falls back to zero, so a zero there is "unknown", not "none".
+    # Whether GitHub returned the data the external signals come from. When it
+    # refuses a query or nulls a heavy field (very active accounts hit its
+    # resource limits), ingestion falls back to zero, so a zero there is
+    # "unknown", not "none". Recognition (Stars, Sponsors, the Developer
+    # Program) arrives beside the merged PRs and can go missing on its own.
     external_prs_known: bool = True
     external_reviews_known: bool = True
+    recognition_known: bool = True
     # Set by depth enrichment when licences count for this analysis (the tier
     # before enrichment is Professional or above).
     licences_checked: bool = False

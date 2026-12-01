@@ -272,7 +272,7 @@ def test_no_move_suggests_the_company_field() -> None:
 
 
 def test_when_github_did_not_return_recognition_no_recognition_move_is_offered() -> None:
-    result = score(_bare(external_prs_known=False))
+    result = score(_bare(recognition_known=False))
 
     assert _move(result, "pro_verification") is None
     assert result.evidence == [
@@ -285,6 +285,6 @@ def test_when_github_did_not_return_recognition_no_recognition_move_is_offered()
 
 
 def test_recognition_earned_another_way_needs_no_unavailable_row() -> None:
-    result = score(_bare(company="@acme", external_prs_known=False))
+    result = score(_bare(company="@acme", recognition_known=False))
 
     assert [e.signal for e in result.evidence] == ["pro_verification"]

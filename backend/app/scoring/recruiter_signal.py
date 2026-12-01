@@ -56,9 +56,9 @@ def _missed(profile: Profile) -> list[Opportunity]:
             effort="project",
         ),
     ]
-    # Recognition arrives with the merged-PR query; when GitHub refused it the
-    # flags are unknown, so nothing is suggested.
-    if profile.external_prs_known:
+    # When GitHub didn't return the recognition flags they are unknown, so
+    # nothing is suggested.
+    if profile.recognition_known:
         moves.append(
             Opportunity(
                 signal="pro_verification",
@@ -128,7 +128,7 @@ def score(profile: Profile) -> ScoreResult:
         pro_detail = None
     if pro_detail:
         evidence.append(Evidence(signal="pro_verification", detail=pro_detail, weight=2))
-    elif not profile.external_prs_known:
+    elif not profile.recognition_known:
         # Say why no recognition move is offered (spec §5.2).
         evidence.append(
             Evidence(
