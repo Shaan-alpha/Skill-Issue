@@ -105,7 +105,8 @@ export function LevelUpCard({ report, showSignIn }: { report: Report; showSignIn
     heading = (
       <>
         <span>Path to {tier.next_tier}</span>
-        <span aria-hidden="true" className="text-muted-foreground">
+        {/* On a phone the points wrap below the tier; a separator would dangle. */}
+        <span aria-hidden="true" className="hidden text-muted-foreground sm:inline">
           ·
         </span>
         <span className="font-mono text-base text-accent sm:text-lg">{points(tier.pts_to_next)}</span>
