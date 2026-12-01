@@ -207,7 +207,6 @@ interface ResultsViewProps {
   sharedNarrative?: boolean; // Task 25/26 — skip live SSE stream on share pages
   // What the Share menu shares: the public report unless the page says otherwise.
   shareUrl?: string;
-  // The signed-in viewer's saved analysis of this profile (v1.2.0).
   own?: OwnAnalysis | null;
 }
 
@@ -299,10 +298,10 @@ export function ResultsView({
           />
         </PopupContainerContext>
 
-        {/* Saving and sharing are for a signed-in viewer; a shared view has
-            neither. Its own boundary: it reads the session, which suspends
-            right after hydration while /me is in flight, and the report must
-            not go with it. */}
+        {/* "Saved to your history", for a signed-in viewer; a shared view has
+            none. Its own boundary: it reads the session, which suspends right
+            after hydration while /me is in flight, and the report must not go
+            with it. */}
         {!sharedNarrative && (
           <Suspense fallback={null}>
             <SaveShareControls />

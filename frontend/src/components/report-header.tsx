@@ -23,7 +23,6 @@ export function ReportHeader({
   creator: boolean;
   // The page's own address: the report, or a public link's /share/ page.
   shareUrl: string;
-  // The signed-in viewer's saved analysis of this profile (v1.2.0).
   own?: OwnAnalysis | null;
 }) {
   // The relative time is read at request time, never captured in a static

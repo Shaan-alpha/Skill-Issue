@@ -7,7 +7,6 @@ import { fetchOwnAnalysis } from "@/lib/own-analysis";
 import { reportMetadata } from "@/lib/report-metadata";
 import { Report } from "@/types";
 
-
 // Backend returns 422 with { detail } when /users/{login} resolves to an
 // Organization (or other non-User type). We surface the message directly
 // instead of routing through error.tsx — Next.js error boundaries strip
@@ -70,7 +69,6 @@ async function getAnalysis(
   return { kind: "ok", report: (await res.json()) as Report };
 }
 
-
 // The same shape as the card page's: params are request data, and this route
 // already renders dynamically (cookies, the analysis), so it adds no new
 // constraint under Cache Components.
@@ -104,11 +102,9 @@ export default async function AnalysisPage({
   }
 
   const { report } = result;
-  // Use the canonical login from the backend response, not the URL slug —
-  // GitHub logins are case-insensitive in URLs but the backend stores the
-  // canonical case (e.g. URL `/u/shaan-alpha`, stored target_login
-  // `Shaan-alpha`). Matching by the URL slug would miss the row and leave
-  // the owner's Share-menu items.
+  // After the analysis, never beside it: for a signed-in viewer the analyze
+  // call is what saves the analysis, so on a first visit there is nothing to
+  // look up until it has answered.
   const own = await fetchOwnAnalysis(report.username, cookieHeader);
 
   return <ResultsView report={report} username={username} own={own} />;
