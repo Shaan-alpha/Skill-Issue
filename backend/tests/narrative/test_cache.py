@@ -92,3 +92,17 @@ def test_key_is_a_string_built_from_three_inputs() -> None:
     assert "alice" in k
     assert "deadbeef" in k
     assert "roast" in k
+
+
+def test_a_prompt_version_bump_changes_every_narrative_key(monkeypatch) -> None:
+    # A narrative written for an older prompt must not be replayed after the
+    # messages change (v1.0.19 replaced the sub-rank in the payload).
+    from app.narrative import cache as cache_module
+
+    before = NarrativeCache.key("alice", "deadbeef", "roast")
+    monkeypatch.setattr(cache_module, "PROMPT_VERSION", cache_module.PROMPT_VERSION + 1)
+    assert NarrativeCache.key("alice", "deadbeef", "roast") != before
+
+
+def test_keys_written_before_the_prompt_version_are_not_hit() -> None:
+    assert NarrativeCache.key("alice", "deadbeef", "roast") != "alice:deadbeef:roast"

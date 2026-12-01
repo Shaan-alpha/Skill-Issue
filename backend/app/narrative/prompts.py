@@ -5,6 +5,12 @@ from app.models import Report
 
 Mode = Literal["roast", "mentor"]
 
+# Bump whenever the messages the model receives change: it is part of the
+# narrative cache key, so narratives written for older messages aren't
+# replayed. 2 (v1.0.19): the payload carries the points to the next tier
+# instead of the sub-rank, which the model had been quoting as "sub-rank 27".
+PROMPT_VERSION = 2
+
 TIER_LADDER = """Canonical tier names (use these EXACTLY, never invent names like
 "Senior Builder" or "Junior Engineer"): Hobbyist · Student Builder · Entry-Level
 Engineer · Professional Developer · Senior Engineer · Staff Engineer ·
@@ -136,7 +142,8 @@ def _example_payload(
     *,
     username: str,
     tier: str,
-    sub_rank: int,
+    pts_to_next_tier: int | None,
+    next_tier: str | None,
     total: int,
     badges: list[dict],
     breakdown: dict,
@@ -153,7 +160,8 @@ def _example_payload(
         {
             "username": username,
             "tier": tier,
-            "sub_rank": sub_rank,
+            "pts_to_next_tier": pts_to_next_tier,
+            "next_tier": next_tier,
             "total": total,
             "badges": badges,
             "breakdown": breakdown,
@@ -172,7 +180,8 @@ ROAST_FEW_SHOT: list[dict[str, str]] = [
         "content": _example_payload(
             username="example-student",
             tier="Student Builder",
-            sub_rank=40,
+            pts_to_next_tier=9,
+            next_tier="Entry-Level Engineer",
             total=26,
             badges=[],
             breakdown={
@@ -260,7 +269,8 @@ ROAST_FEW_SHOT: list[dict[str, str]] = [
         "content": _example_payload(
             username="example-senior",
             tier="Senior Engineer",
-            sub_rank=80,
+            pts_to_next_tier=3,
+            next_tier="Staff Engineer",
             total=77,
             badges=[
                 {
@@ -376,7 +386,8 @@ MENTOR_FEW_SHOT: list[dict[str, str]] = [
         "content": _example_payload(
             username="example-entry",
             tier="Entry-Level Engineer",
-            sub_rank=33,
+            pts_to_next_tier=10,
+            next_tier="Professional Developer",
             total=40,
             badges=[],
             breakdown={
@@ -473,7 +484,8 @@ MENTOR_FEW_SHOT: list[dict[str, str]] = [
         "content": _example_payload(
             username="example-pro",
             tier="Professional Developer",
-            sub_rank=66,
+            pts_to_next_tier=5,
+            next_tier="Senior Engineer",
             total=60,
             badges=[
                 {"slug": "polyglot", "evidence": "Significant contribution in 4 languages"},
@@ -601,7 +613,8 @@ def build_messages(mode: Mode, report: Report) -> list[dict[str, str]]:
     user_payload = _example_payload(
         username=report.username,
         tier=report.tier.name,
-        sub_rank=report.tier.sub_rank,
+        pts_to_next_tier=report.tier.pts_to_next,
+        next_tier=report.tier.next_tier,
         total=report.total,
         badges=[{"slug": b.slug, "evidence": b.evidence} for b in report.badges],
         breakdown={
