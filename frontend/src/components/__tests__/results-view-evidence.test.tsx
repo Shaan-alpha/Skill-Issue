@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { LazyMotion, domAnimation } from "framer-motion";
 import { describe, expect, it, vi } from "vitest";
 
@@ -131,5 +131,66 @@ describe("level-up card", () => {
     expect(
       screen.queryByText("Sign in to save this report and see it change"),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("not yet rows", () => {
+  const withMissed: Report = structuredClone(report);
+  withMissed.breakdown.repo_quality.missed = [
+    {
+      signal: "recent_activity",
+      points: 6,
+      action: "Push a commit to one of your own repositories",
+      now: "last commit 120 days ago",
+      effort: "hour",
+      unlocks_at: null,
+    },
+    {
+      signal: "license_majority",
+      points: 4,
+      action: "Add a licence to 1 more repository",
+      now: "1 of 4 licensed",
+      effort: "hour",
+      unlocks_at: "Professional Developer",
+    },
+  ];
+
+  function renderWithMissed() {
+    render(
+      <LazyMotion features={domAnimation}>
+        <ResultsView report={withMissed} username="octocat" analysisId={null} initialShareSlug={null} />
+      </LazyMotion>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Why 14 of 30 points in Repo Quality" }));
+  }
+
+  it("lists what a card is missing after what it earned", () => {
+    renderWithMissed();
+
+    const notYet = screen.getByRole("list", { name: "Not yet" });
+    const earned = screen.getByText("80% of non-fork repos have READMEs");
+    expect(earned.compareDocumentPosition(notYet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(notYet).getByText("Push a commit to one of your own repositories")).toBeInTheDocument();
+    expect(within(notYet).getByText("last commit 120 days ago")).toBeInTheDocument();
+    expect(within(notYet).getByText("+6")).toBeInTheDocument();
+    expect(within(notYet).getByText("Add a licence to 1 more repository")).toBeInTheDocument();
+    expect(within(notYet).getByText("1 of 4 licensed")).toBeInTheDocument();
+    expect(within(notYet).getByText("+4")).toBeInTheDocument();
+  });
+
+  it("says which tier unlocks a gated move", () => {
+    renderWithMissed();
+
+    const notYet = screen.getByRole("list", { name: "Not yet" });
+    expect(within(notYet).getByText("unlocks at Professional Developer")).toBeInTheDocument();
+    expect(within(notYet).getAllByText(/unlocks at/)).toHaveLength(1);
+  });
+
+  it("renders a report stored before v1.1.0 as it always did", () => {
+    renderReport();
+    fireEvent.click(screen.getByRole("button", { name: /points in Repo Quality/ }));
+
+    expect(screen.getByText("80% of non-fork repos have READMEs")).toBeInTheDocument();
+    expect(screen.queryByText("Not yet")).not.toBeInTheDocument();
   });
 });

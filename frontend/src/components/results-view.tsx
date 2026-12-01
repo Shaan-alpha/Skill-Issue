@@ -2,7 +2,7 @@
 
 import { Collapsible } from "@base-ui/react/collapsible";
 import { m, useReducedMotionConfig } from "framer-motion";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import {
   ChevronDown,
   Award,
@@ -16,7 +16,7 @@ import dynamic from "next/dynamic";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress, ProgressLabel } from "@/components/ui/progress";
 import { SearchBar } from "@/components/search-bar";
-import { Report, ScoreResult } from "@/types";
+import { Opportunity, Report, ScoreResult } from "@/types";
 import { pointsToNextChip } from "@/lib/tier";
 import { PositionBar } from "@/components/position-bar";
 import { ReportHeader } from "@/components/report-header";
@@ -73,10 +73,41 @@ interface ScoreCardProps {
   delay: number;
 }
 
+// A signal not yet earned: an outline marker and muted points, so it never
+// reads as earned. A gated move says which tier unlocks it.
+function NotYetRow({ move }: { move: Opportunity }) {
+  return (
+    <li className="flex items-start gap-2.5 text-xs leading-relaxed">
+      <span className="mt-px min-w-8 shrink-0 rounded-full border border-white/15 px-1.5 py-px text-center font-mono text-[11px] tabular-nums text-muted-foreground">
+        +{move.points}
+      </span>
+      <span className="min-w-0 break-words text-muted-foreground">
+        <span>{move.action}</span>
+        {move.now && (
+          <>
+            <span aria-hidden="true"> · </span>
+            <span>{move.now}</span>
+          </>
+        )}
+        {move.unlocks_at && (
+          <>
+            <span aria-hidden="true"> · </span>
+            <span>unlocks at {move.unlocks_at}</span>
+          </>
+        )}
+      </span>
+    </li>
+  );
+}
+
 // Every point is backed by evidence; this is where a reader sees it. Rows
-// that earned points carry their weight, context rows (weight 0) carry none.
+// that earned points carry their weight, context rows (weight 0) carry none,
+// and what the card is still missing follows them.
 function EvidenceList({ title, result }: { title: string; result: ScoreResult }) {
   const { points, max_points, evidence } = result;
+  // Absent on reports stored before v1.1.0, which render as they always did.
+  const missed = result.missed ?? [];
+  const notYetId = useId();
   return (
     <Collapsible.Root className="border-t border-white/5 pt-1">
       <Collapsible.Trigger className="group -mx-1 flex min-h-11 w-[calc(100%+0.5rem)] items-center justify-between gap-2 rounded-md px-1 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
@@ -112,6 +143,21 @@ function EvidenceList({ title, result }: { title: string; result: ScoreResult })
             ))
           )}
         </ul>
+        {missed.length > 0 && (
+          <div className="space-y-2 pb-1 pt-2">
+            <p
+              id={notYetId}
+              className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground"
+            >
+              Not yet
+            </p>
+            <ul aria-labelledby={notYetId} className="space-y-2">
+              {missed.map((move) => (
+                <NotYetRow key={move.signal} move={move} />
+              ))}
+            </ul>
+          </div>
+        )}
       </Collapsible.Panel>
     </Collapsible.Root>
   );
