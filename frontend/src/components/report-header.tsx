@@ -1,14 +1,19 @@
 "use client";
 
-import { Suspense, use } from "react";
+import { Suspense, lazy, use } from "react";
 import { io } from "next/cache";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { OwnerShare } from "@/components/owner-share";
 import { ShareMenu } from "@/components/share-menu";
 import { analyzedAgo } from "@/lib/time";
 import type { OwnAnalysis, Report } from "@/types";
+
+// Only a signed-in viewer with a saved analysis of this profile gets the
+// owner's part and its dialogs; nobody else downloads them.
+const OwnerShare = lazy(() =>
+  import("@/components/owner-share").then((m) => ({ default: m.OwnerShare })),
+);
 
 // Whose report this is: their avatar, name and login, and how fresh it is.
 // Reports stored before v1.1.0 carry no name or avatar, so the login stands
