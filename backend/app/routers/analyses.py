@@ -47,8 +47,8 @@ async def share_analysis(
         slug = await set_share_slug(db, analysis_id=analysis_id, owner_id=user.id)
     except AnalysisNotFound as exc:
         raise HTTPException(status_code=403, detail={"error": "not_owner_or_missing"}) from exc
-    # Bust the new slug's cache tag (covers re-share with a fresh slug — the
-    # frontend cache may carry a stale 404 for this slug from a prior revoke).
+    # Clear the slug's cached page: sharing a revoked link again restores the
+    # same slug, whose page may still be cached as the revoke's 404.
     background_tasks.add_task(revalidate_share_slug, slug)
     return {"share_slug": slug, "share_url": _public_share_url(slug)}
 
@@ -62,13 +62,13 @@ async def revoke_share(
     _origin: Annotated[None, Depends(require_trusted_origin)],
 ) -> Response:
     try:
-        removed_slug = await revoke_share_slug(db, analysis_id=analysis_id, owner_id=user.id)
+        revoked_slug = await revoke_share_slug(db, analysis_id=analysis_id, owner_id=user.id)
     except AnalysisNotFound as exc:
         raise HTTPException(status_code=403, detail={"error": "not_owner_or_missing"}) from exc
-    # Synchronously invalidate the frontend's cache for the removed slug so
-    # the next request 404s with no stale window.
-    if removed_slug:
-        background_tasks.add_task(revalidate_share_slug, removed_slug)
+    # Clear the frontend's cached page for the revoked link so its next
+    # request 404s with no stale window.
+    if revoked_slug:
+        background_tasks.add_task(revalidate_share_slug, revoked_slug)
     return Response(status_code=204)
 
 
@@ -113,10 +113,10 @@ async def delete_analysis_route(
     _origin: Annotated[None, Depends(require_trusted_origin)],
 ) -> Response:
     try:
-        removed_slug = await delete_analysis(db, analysis_id=analysis_id, owner_id=user.id)
+        live_slug = await delete_analysis(db, analysis_id=analysis_id, owner_id=user.id)
     except AnalysisNotFound as exc:
         raise HTTPException(status_code=403, detail={"error": "not_owner_or_missing"}) from exc
-    if removed_slug:
-        # The analysis was public — bust the share page so the slug 404s.
-        background_tasks.add_task(revalidate_share_slug, removed_slug)
+    if live_slug:
+        # Its link was live: clear the share page so the slug 404s.
+        background_tasks.add_task(revalidate_share_slug, live_slug)
     return Response(status_code=204)

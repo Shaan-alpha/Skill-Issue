@@ -138,11 +138,11 @@ async def revoke_share_slug(db: AsyncSession, *, analysis_id: int, owner_id: int
     the analysis removes it for good.
     """
     a = await _owned_analysis(db, analysis_id, owner_id)
-    removed = a.share_slug if a.is_public and a.share_slug else ""
+    live_slug = a.share_slug if a.is_public and a.share_slug else ""
     a.is_public = False
     a.updated_at = datetime.now(UTC)
     await db.flush()
-    return removed
+    return live_slug
 
 
 async def set_badge_enabled(
@@ -188,15 +188,16 @@ async def get_badge_run(db: AsyncSession, login: str) -> tuple[str, int] | None:
 async def delete_analysis(db: AsyncSession, *, analysis_id: int, owner_id: int) -> str | None:
     """Delete an owned analysis and its runs/narratives (DB cascade).
 
-    Returns the share_slug that was removed (so the caller can bust the
-    frontend share cache) or None if the analysis was private. Raises
+    Returns the slug of a live public link, so the caller can clear the
+    frontend's cached share page, or None: a private or revoked link (which
+    keeps its slug since v1.2.0) has no page cached to clear. Raises
     AnalysisNotFound if the id doesn't exist or isn't owned by owner_id.
     """
     a = await _owned_analysis(db, analysis_id, owner_id)
-    removed = a.share_slug
+    live_slug = a.share_slug if a.is_public else None
     await db.delete(a)
     await db.flush()
-    return removed
+    return live_slug
 
 
 async def get_analysis_by_slug(db: AsyncSession, slug: str) -> Analysis | None:
