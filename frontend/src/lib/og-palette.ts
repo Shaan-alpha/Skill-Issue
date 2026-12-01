@@ -1,6 +1,6 @@
 import type { TierName } from "@/types";
 
-// The README badge draws with these too (backend/app/badge/svg.py); keep the two in step.
+// The README badge draws with these too (backend/app/badge/svg.py); a backend test holds the two together.
 const ACCENT_BY_TIER: Record<TierName, string> = {
   Hobbyist: "#f59e0b", // amber
   "Student Builder": "#fb923c", // orange

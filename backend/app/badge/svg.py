@@ -10,7 +10,7 @@ from xml.sax.saxutils import escape
 
 from app.badge.widths import VERDANA_11
 
-# The share card's tier colours (frontend/src/lib/og-palette.ts); keep the two in step.
+# The share card's tier colours (frontend/src/lib/og-palette.ts); a test holds the two together.
 TIER_ACCENT: dict[str, str] = {
     "Hobbyist": "#f59e0b",
     "Student Builder": "#fb923c",
