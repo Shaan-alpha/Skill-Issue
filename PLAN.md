@@ -65,7 +65,7 @@
 | **v1.0.15** | Commit activity from contribution data — public commit days across every repository; repos inspected by push recency | ✅ shipped |
 | **v1.0.16** | Privacy patch — Sentry receives no cookies, tokens, secrets, IPs, OAuth values or bodies from errors or transactions; PostHog stores no IP; shadcn CLI removed | ✅ shipped |
 | **v1.0.17** | Dependency advisories — Next.js 16.4.3 (two critical remote-code-execution advisories), DOMPurify 3.4.17, certifi 2026.10.23; no score changes | ✅ shipped |
-| **v1.0.18** | Security patch — Next.js 16.4.6 (seven November advisories), opentelemetry-api 1.45.2, happy-dom 21 | 🚧 in progress |
+| **v1.0.18** | Security patch — Next.js 16.4.6 (seven November advisories), opentelemetry-api 1.45.2, happy-dom 21, cross-spawn 7.1.2 | ✅ shipped |
 | **v1.0.19** | Correctness + accessibility sweep — Consistency month-boundary fix, tier bar, report titles, Safari copy, history pagination, accessibility (2026-12-01 audit) | 📋 proposed |
 | **v1.1.0** | Level-up plan + report header — the points you missed and how to earn them | 📋 proposed |
 | **v1.2.0** | Share everywhere + README badge | 📋 proposed |
@@ -1178,8 +1178,8 @@ The narrative-mode CHECK constraint was a third drift in the same family — the
 **Exit criteria:**
 - [x] Next.js and eslint-config-next 16.4.6, opentelemetry-api 1.45.2, happy-dom 21.0.4; each upgrade its own commit.
 - [x] Both audit gates clean locally; backend suite, frontend tests, tsc, lint and the production build green.
-- [ ] PR checks green and merged; prod smoke: `/health` 1.0.18, `/`, `/u/octocat` and the OG images answer, no new runtime errors.
-- [ ] `CHANGELOG.md` `[1.0.18]`; tag `v1.0.18`; GitHub Release published by `release.yml`.
+- [x] PR checks green and merged (#162 as `cc68cb1`; the follow-up #168 as `ffeb540`). Prod smoke after each: `/health` 1.0.18 on GET and HEAD with the database and cache up; `/`, `/privacy`, `/terms`, `/u/octocat` and its card answer 200; both OG images render; security headers intact; the narrator streams; no Vercel runtime errors. Open alerts: two moderate, build-time (glob GHSA-qxr8-q827-836c, minimatch GHSA-g3hv-75wg-m249).
+- [x] `CHANGELOG.md` `[1.0.18]`; tag `v1.0.18` on `ffeb540`; GitHub Release published by `release.yml`.
 
 ---
 
@@ -1189,7 +1189,7 @@ The narrative-mode CHECK constraint was a third drift in the same family — the
 
 **Scope (audit IDs from `.audit/2026-12-01-ux-product-audit.md`):**
 - **F-19, scoring:** Consistency's 4-point "committed in each of the last 3 months" counts the current calendar month, so on the 1st every daily committer drops to 6/10 until their next commit, and the daily refresh writes those dips into saved history. **Ruling (Shaan, 2026-12-01): rolling 30-day windows**, a commit in each of the last three 30-day periods counted back from now. Report cache schema bump.
-- **F-01..F-03, tier bar:** the within-tier position reads as a second score ("Senior Engineer · 87/100" beside a score of 78; the share card's "27/100 within tier"; the narrator writes "sub-rank 27"); tier labels don't sit over their bands; the bar's caption runs together at 390 px.
+- **F-01..F-03, tier bar:** the within-tier position reads as a second score ("Senior Engineer · 87/100" beside a score of 78; the share card's "27/100 within tier"; the narrator writes "sub-rank 27"); tier labels don't sit over their bands; the bar's caption runs together at 390 px. **Ruling (Shaan, 2026-12-01): points to the next tier**, e.g. "Senior Engineer · 2 pts to Staff Engineer" on the tier bar, "2 pts to Staff" on the score-ring chip and "2 pts to Staff Engineer" on the share card, "Top tier" at Principal; each ladder label sits under its own band; the narrator receives the points to the next tier instead of the sub-rank.
 - **F-06:** every report has the same `<title>`; the card page says "Your Skill Issue card" for anyone's card.
 - **F-08:** "Copy PNG" awaits a fetch before writing to the clipboard, which Safari rejects.
 - **F-09:** Shaan's public share link stopped resolving between 2026-10-14 and 2026-12-01; investigate with a read-only query (only a revoke, a re-share or a delete can do it).
