@@ -19,6 +19,23 @@ Format:
 
 ---
 
+## 2026-12-02 — Claude (Opus 5.5) with Shaan — v1.1.0 released
+
+**Slice:** v1.1.0 closeout.
+
+**Done:**
+- **Merged** #172 as `9dde050` with all five checks green, and **tagged `v1.1.0`** on it after Shaan's go-ahead; `release.yml` published the GitHub Release from `CHANGELOG [1.1.0]` and finished green.
+- **Production verified:** `/_/backend/health` reports 1.1.0 with the database and cache up. Shaan-alpha's report reads "Path to Principal Engineer · 8 pts": review a pull request (+3, an hour), get two more pull requests merged (+5, a project, "8 of 10"), "= 90, Principal Engineer". octocat's pins three repositories and sets up CI, "= 35, Entry-Level Engineer". The ANALYSIS chip and the ID line are gone. axe is clean, with no overflow and CLS 0 at 1440 and 390. With `/me` held for 4 s in Chrome, a cached report streams in under a second and is never hidden. No Vercel runtime errors.
+- **Cleanup:** the plan's SDD workspace is deleted (git history, this log and the PR carry the record); the local servers and the throwaway Postgres cluster are stopped.
+
+**Not checked in production (no account here):** a signed-in report, where two small shifts are expected after load (the save/share controls arrive, the sign-in line leaves); and a share page from before the release, which should read "Re-analyze to see the level-up plan" until its daily refresh. Worth a look by Shaan.
+
+**Open:** F-09 (Shaan's PostHog lookup), and the deferred minors in the entry below. One of them is Shaan's call: two "Comes with time" items are one commit away in some states (the 30-day cadence with only the latest period empty, a second year of commits with only this year empty), and making them moves changes the spec's §5.2 table.
+
+**Next:** v1.2.0, Share everywhere + README badge: brainstorm first.
+
+---
+
 ## 2026-12-01 — Claude (Opus 5.5) with Shaan — v1.1.0: level-up plan + report header
 
 **Slice:** v1.1.0. Design spec `docs/superpowers/specs/2026-12-01-v1.1.0-level-up-plan-design.md`, plan `docs/superpowers/plans/2026-12-01-v1.1.0-level-up-plan.md`; ledger in the gitignored `.superpowers/sdd/2026-12-01-v1.1.0-level-up-plan/`.

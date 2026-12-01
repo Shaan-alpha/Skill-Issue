@@ -67,7 +67,7 @@
 | **v1.0.17** | Dependency advisories — Next.js 16.4.3 (two critical remote-code-execution advisories), DOMPurify 3.4.17, certifi 2026.10.23; no score changes | ✅ shipped |
 | **v1.0.18** | Security patch — Next.js 16.4.6 (seven November advisories), opentelemetry-api 1.45.2, happy-dom 21, cross-spawn 7.1.2 | ✅ shipped |
 | **v1.0.19** | Correctness + accessibility sweep — Consistency month-boundary fix, tier position in points, sign-in returns to its page, report titles, Safari copy, history pagination, accessibility (2026-12-01 audit) | ✅ shipped |
-| **v1.1.0** | Level-up plan + report header — the points you missed, the quickest route to the next tier, and whose report it is | 🚧 in progress |
+| **v1.1.0** | Level-up plan + report header — the points you missed, the quickest route to the next tier, and whose report it is | ✅ shipped |
 | **v1.2.0** | Share everywhere + README badge | 📋 proposed |
 | **v1.3.0** | Progress — in-app score history, then the Progress Pulse email | 📋 proposed |
 | — | Test toolchain — TypeScript 6, Vitest 5 (+ @vitest/ui), jest-dom 7 | 📋 proposed, unscheduled |
@@ -1240,8 +1240,8 @@ The narrative-mode CHECK constraint was a third drift in the same family — the
 - [x] Every change test-first; backend 1039 passed against a real Postgres (0 skipped); frontend 224 tests, tsc, ESLint (no output), production build.
 - [x] Chrome sweep of the production build at 1440/1024/768/390/360 on `/u/Shaan-alpha`, `/u/octocat`, `/u/kentcdodds` (Principal, 96), `/u/antfu` (100) and the card page: axe clean with the disclosures closed and open, no overflow, CLS 0, no hit area under 44 px; a 39-character login with a long name wraps at 360 px.
 - [x] Fresh-context whole-branch review (Opus): "With fixes", no Critical. Fixed test-first: the report's session read sending every report, shared ones included, back to its skeleton right after hydration (seen in Chrome with `/me` held: 1.27 s → none); partial GitHub answers (HTTP 200, a field null) read as real zeros, so the plan could suggest a review or a merged PR that may already exist; and a Minor re-graded by effect, the plan card crediting time with a shortfall its time list couldn't cover. The other Minors are in the progress log.
-- [ ] PR checks green and merged; prod smoke: `/health` 1.1.0, Shaan-alpha's and octocat's plans, a share page from before the release, no runtime errors.
-- [ ] `CHANGELOG.md` `[1.1.0]`; tag `v1.1.0`; GitHub Release published by `release.yml`.
+- [x] PR checks green and merged (#172 as `9dde050`). Prod smoke: `/health` 1.1.0 with the database and cache up; Shaan-alpha's plan reads "Path to Principal Engineer · 8 pts" (review a pull request, get two more merged, "= 90, Principal Engineer") and octocat's pins three repositories and sets up CI ("= 35, Entry-Level Engineer"); the ANALYSIS chip and ID line are gone; axe clean, no overflow, CLS 0 at 1440/390; with `/me` held for 4 s a report is never hidden; no Vercel runtime errors. Not checkable here: a share page from before the release (no live share link known) and a signed-in view (no account).
+- [x] `CHANGELOG.md` `[1.1.0]`; tag `v1.1.0` on `9dde050`; GitHub Release published by `release.yml`.
 
 ---
 
