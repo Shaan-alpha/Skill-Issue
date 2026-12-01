@@ -33,7 +33,11 @@ describe("GET /badge/<login>.svg", () => {
 
     const r = await call("Shaan-alpha.svg");
 
-    expect(fetchMock.mock.calls[0][0]).toBe("https://skillissue.tech/_/backend/badge/Shaan-alpha.svg");
+    // A fresh address each time: the CDN caches this route's answer, never the
+    // backend's as well, or a badge turned off would linger twice as long.
+    expect(fetchMock.mock.calls[0][0]).toMatch(
+      /^https:\/\/skillissue\.tech\/_\/backend\/badge\/Shaan-alpha\.svg\?fresh=\d+$/,
+    );
     expect(r.status).toBe(200);
     expect(await r.text()).toBe("<svg>data</svg>");
     expect(r.headers.get("content-type")).toBe("image/svg+xml");

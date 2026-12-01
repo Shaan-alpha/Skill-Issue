@@ -20,7 +20,10 @@ export async function GET(
   if (!file.endsWith(".svg")) return new Response("Not found", { status: 404 });
   const login = file.slice(0, -".svg".length);
   try {
-    const r = await fetch(`${backendBase()}/badge/${encodeURIComponent(login)}.svg`, {
+    // A fresh address each time, so the CDN caches this route's answer and not
+    // the backend's as well: two layers would double how long a badge turned
+    // off keeps showing.
+    const r = await fetch(`${backendBase()}/badge/${encodeURIComponent(login)}.svg?fresh=${Date.now()}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });
