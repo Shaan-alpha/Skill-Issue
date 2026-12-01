@@ -1138,7 +1138,7 @@ fastapi = [
 
 [[package]]
 name = "skill-issue-backend"
-version = "1.0.17"
+version = "1.0.18"
 source = { virtual = "." }
 dependencies = [
     { name = "alembic" },

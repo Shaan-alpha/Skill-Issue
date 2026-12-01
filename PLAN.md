@@ -65,8 +65,13 @@
 | **v1.0.15** | Commit activity from contribution data — public commit days across every repository; repos inspected by push recency | ✅ shipped |
 | **v1.0.16** | Privacy patch — Sentry receives no cookies, tokens, secrets, IPs, OAuth values or bodies from errors or transactions; PostHog stores no IP; shadcn CLI removed | ✅ shipped |
 | **v1.0.17** | Dependency advisories — Next.js 16.4.3 (two critical remote-code-execution advisories), DOMPurify 3.4.17, certifi 2026.10.23; no score changes | ✅ shipped |
-| **v1.0.18** | Test toolchain — TypeScript 6, Vitest 5 (+ @vitest/ui), jest-dom 7, happy-dom 21 | 📋 proposed |
-| **v1.0.19** | Runtime majors — Sentry SDK 11, framer-motion 14, openai 3, SQLAlchemy 2.1, each verified on its own path | 📋 proposed |
+| **v1.0.18** | Security patch — Next.js 16.4.6 (seven November advisories), opentelemetry-api 1.45.2, happy-dom 21 | 🚧 in progress |
+| **v1.0.19** | Correctness + accessibility sweep — Consistency month-boundary fix, tier bar, report titles, Safari copy, history pagination, accessibility (2026-12-01 audit) | 📋 proposed |
+| **v1.1.0** | Level-up plan + report header — the points you missed and how to earn them | 📋 proposed |
+| **v1.2.0** | Share everywhere + README badge | 📋 proposed |
+| **v1.3.0** | Progress — in-app score history, then the Progress Pulse email | 📋 proposed |
+| — | Test toolchain — TypeScript 6, Vitest 5 (+ @vitest/ui), jest-dom 7 | 📋 proposed, unscheduled |
+| — | Runtime majors — Sentry SDK 11, framer-motion 14, openai 3, SQLAlchemy 2.1, each verified on its own path | 📋 proposed, unscheduled |
 
 ---
 
@@ -1156,11 +1161,84 @@ The narrative-mode CHECK constraint was a third drift in the same family — the
 
 ---
 
-## v1.0.18 — Test toolchain (proposed)
+## v1.0.18 — Security patch
 
-**Goal:** TypeScript 6.0, Vitest 5 with `@vitest/ui` 5 (one install, since they pin each other), jest-dom 7 and happy-dom 21, one package per commit, with no runtime effect.
+**Goal:** Patch the advisories published against the shipped dependencies since v1.0.17, with no change to features or scores. A security patch ships by itself, as v1.0.17 did.
 
-**Known from v1.0.17 (2026-10-25):** happy-dom must land at 21.0.4 or later, which also clears the one dev-only advisory v1.0.17 left, GHSA-834v-8h66-3h79. Vitest 4.1.12 already fixed the `@vitest/mocker` advisories, so the move to Vitest 5 is not needed for security.
+**Why:** a whole-project audit on 2026-12-01 (UX, product and engineering; working notes in the gitignored `.audit/2026-12-01-ux-product-audit.md`) found 12 open Dependabot alerts, and since mid-November both audit gates had been failing every pull request.
+- **Next.js 16.4.3 → 16.4.6.** Seven moderate advisories were published on 2026-11-16..19 and fixed in 16.4.5. Two concern features this app uses: GHSA-vvgp-ww4w-46vf (cache poisoning of Cache Components fallback shells, which the report and share pages have) and GHSA-7qx7-33qx-rqx2 (an SVG bypass in the image optimizer, which serves GitHub avatars). GHSA-rhh4-g77r-r9qj concerns `use cache` with binary arguments; the share page's cached function takes only a string. The other four need root params (GHSA-vc7v-qv4w-wrv8), `unstable_cache` (GHSA-mfr8-8qww-v76h), self-hosting (GHSA-pc58-hwjq-p385) or the Edge runtime (GHSA-f3mh-rxg3-f5g2), none of which the app uses. 16.4.6 also compresses route handler responses and carries dev-only Turbopack fixes.
+- **opentelemetry-api 1.45.1 → 1.45.2.** GHSA-mf5v-w3w3-f6cg: quadratic-time `traceparent` parsing. FastAPI depends on it, so it ships. Held at 1.45.2: 1.45.3 came out on 2026-12-01 with no release notes.
+- **happy-dom 20.14.6 → 21.0.4** (tests only): GHSA-c8p4-j97h-3vg8 (high, server-side requests from untrusted HTML) and GHSA-834v-8h66-3h79 (high). This was the test-toolchain slice's; it comes forward for its security fixes.
+
+**Deliberately not done:** glob 13.0.6 (GHSA-qxr8-q827-836c) and minimatch 10.2.5 (GHSA-g3hv-75wg-m249), both moderate and build-time only. Every `@sentry/nextjs` 10.x pins `glob ^13.0.6`, so the fix arrives with Sentry 11 in the runtime-majors slice (Dependabot's #155 is that major, and it fails typechecking). The routine minor/patch updates (#157, #158, #160, #161) also wait, so this release carries only the security fixes.
+
+**Renumbering stops here.** The test-toolchain and runtime-major slices had moved four times (v1.0.14 → v1.0.15 → v1.0.16 → v1.0.17/18 → v1.0.18/19). They keep their names and get a version number when they are scheduled.
+
+**Exit criteria:**
+- [x] Next.js and eslint-config-next 16.4.6, opentelemetry-api 1.45.2, happy-dom 21.0.4; each upgrade its own commit.
+- [x] Both audit gates clean locally; backend suite, frontend tests, tsc, lint and the production build green.
+- [ ] PR checks green and merged; prod smoke: `/health` 1.0.18, `/`, `/u/octocat` and the OG images answer, no new runtime errors.
+- [ ] `CHANGELOG.md` `[1.0.18]`; tag `v1.0.18`; GitHub Release published by `release.yml`.
+
+---
+
+## v1.0.19 — Correctness + accessibility sweep (proposed)
+
+**Goal:** Fix what the 2026-12-01 audit found broken or confusing on the report, history and share pages, each fix test-first. No new features.
+
+**Scope (audit IDs from `.audit/2026-12-01-ux-product-audit.md`):**
+- **F-19, scoring:** Consistency's 4-point "committed in each of the last 3 months" counts the current calendar month, so on the 1st every daily committer drops to 6/10 until their next commit, and the daily refresh writes those dips into saved history. **Ruling (Shaan, 2026-12-01): rolling 30-day windows**, a commit in each of the last three 30-day periods counted back from now. Report cache schema bump.
+- **F-01..F-03, tier bar:** the within-tier position reads as a second score ("Senior Engineer · 87/100" beside a score of 78; the share card's "27/100 within tier"; the narrator writes "sub-rank 27"); tier labels don't sit over their bands; the bar's caption runs together at 390 px.
+- **F-06:** every report has the same `<title>`; the card page says "Your Skill Issue card" for anyone's card.
+- **F-08:** "Copy PNG" awaits a fetch before writing to the clipboard, which Safari rejects.
+- **F-09:** Shaan's public share link stopped resolving between 2026-10-14 and 2026-12-01; investigate with a read-only query (only a revoke, a re-share or a delete can do it).
+- **F-10, F-11:** `/me` shows only the first 20 saved analyses; a signed-out `/me` redirects home without a word.
+- **F-12, F-13, accessibility:** contrast (2.68:1), landmarks, headings, tap targets under 44 px, the tier bar's contradictory ARIA, and no reduced-motion support.
+- **F-16, F-18 and E-2:** copy against PRODUCT_VISION's anti-patterns ("AI Synthesized", "GitHub Reputation Protocol"); "1 workflows"; the share-revalidate webhook counting redirects as success (from the v1.0.16 production findings).
+
+---
+
+## v1.1.0 — Level-up plan + report header (proposed)
+
+**Goal:** Tell people what to do next. The report explains the points earned but never the points missed. Every scorer knows its own thresholds, so it can list each unearned signal with its points, the person's current value against the threshold, and the action that earns it ("Pin 3 repositories: +3, you pin 1"), tagged quick win / project / time-gated, plus the quickest route to the next tier. Deterministic, unlike the LLM-written tips competing analyzers give.
+
+**Also:** a report header that shows who the report is about (avatar, name, login, when it was analyzed) in place of the static "Engineering Report" card, which carries the same marketing copy on every report (audit F-04, F-05, F-14).
+
+**Design:** to brainstorm (Shaan chose this as the first feature slice, 2026-12-01).
+
+---
+
+## v1.2.0 — Share everywhere + README badge (proposed)
+
+**Goal:** Sharing for everyone who views a report, not only signed-in owners: copy link, native share on mobile, the share card. Share links that survive a revoke and re-share, with a confirmation before revoking (audit F-07, F-09). A README badge: an SVG with tier and score for profile READMEs, linking to the report, served from cached reports only (GitHub's image proxy shares IP addresses).
+
+**Design:** to brainstorm.
+
+---
+
+## v1.3.0 — Progress: score history + Progress Pulse (proposed)
+
+**Goal:** Show how a score moves. In-app first: a trend line and the change since the last run for each saved analysis, from the `analysis_runs` history the daily refresh already writes (v1.0.19's Consistency fix comes first, or every month would show a dip). Then the opt-in email digest below.
+
+**Progress Pulse (formerly v1.1.0):** the retention loop. Signed-in users opt in (typed email, double opt-in — OAuth scope stays `read:user`) to a monthly email showing how their score moved: total/tier/bucket deltas + badges gained/lost, deterministic content only, no LLM. Email provider: originally the pack's Mailgun offer, but Sinch terminated new student claims (found 2026-07-11) — the slice's sender abstraction stands; pick a free-tier provider (likely Resend, 3K/mo) at implementation time, sending from `mg.skillissue.tech`. Implements the "Engineering Evolution Tracking" idea below in email form.
+
+**Design spec (Progress Pulse):** [`docs/superpowers/specs/2026-07-10-github-education-upgrades-design.md`](./docs/superpowers/specs/2026-07-10-github-education-upgrades-design.md) (§4).
+
+**Shape (Progress Pulse):** `email_subscriptions` table + `app/email/` (Mailgun via `httpx`, delta computation, template) + tokenized confirm/unsubscribe routes + daily due-based cron (`CRON_SECRET` pattern, per-sub fail-open, send only when something changed) + `/me` opt-in card + privacy-page clause.
+
+**Exit criteria (Progress Pulse):**
+- [ ] Opt-in → confirm → digest → unsubscribe loop verified in prod with a real inbox.
+- [ ] Delta computation fully unit-tested (up/down/flat, tier change, badges, first digest).
+- [ ] Mid-batch failure skips the sub, logs to Sentry, completes the rest.
+- [ ] Privacy page updated; `CHANGELOG.md`; tag; release.
+
+---
+
+## Test toolchain (proposed, unscheduled)
+
+**Goal:** TypeScript 6.0, Vitest 5 with `@vitest/ui` 5 (one install, since they pin each other) and jest-dom 7, one package per commit, with no runtime effect.
+
+**Known from v1.0.17 (2026-10-25):** Vitest 4.1.12 already fixed the `@vitest/mocker` advisories, so the move to Vitest 5 is not needed for security. (happy-dom 21 shipped in v1.0.18.)
 
 **Watch for (found during the late-October refresh, 2026-10-25):**
 - **PostHog campaign parameters.** Since posthog-js 1.438.10 the SDK also captures the `bfcid` ad click ID from URLs, on events and as `$initial_bfcid`, next to the 18 ad click IDs it already captured (gclid, fbclid, msclkid and others). The PII contract still holds (no IPs, no recordings), so this is Shaan's call: `mask_personal_data_properties: true` in `posthog.init` would mask all of them.
@@ -1176,9 +1254,11 @@ The narrative-mode CHECK constraint was a third drift in the same family — the
 
 ---
 
-## v1.0.19 — Runtime majors (proposed)
+## Runtime majors (proposed, unscheduled)
 
 **Goal:** `@sentry/nextjs` 11.7+, framer-motion 14, openai-python 3 and SQLAlchemy 2.1.4+, each verified on its own path before production.
+
+**Known from v1.0.18 (2026-12-01):** Sentry 11 also clears the build-time glob and minimatch advisories v1.0.18 left (every `@sentry/nextjs` 10.x pins `glob ^13.0.6`). Dependabot's #155 is that upgrade; it fails typechecking on `maxIncomingRequestBodySize` in `sentry.server.ts`, renamed `maxRequestBodySize` in 11.
 
 **Known from the v1.0.16 research (2026-10-14):**
 - **Sentry 11:** `sendDefaultPii` is gone, and an unset `dataCollection` collects everything. v1.0.16's `SENTRY_DATA_COLLECTION` carries over, plus `queues: false`. Span streaming becomes the default, so re-run the envelope smoke.
@@ -1187,22 +1267,6 @@ The narrative-mode CHECK constraint was a third drift in the same family — the
 - **SQLAlchemy 2.1:** no code change, but CI never goes through Neon's pooler, so prove it against a Neon branch.
 - **Previews:** they are off for every branch, so plan a one-off preview or a Neon-branch run first.
 - **Partial Prefetching** (not a dependency, carried from the old v1.0.16 note): Next 16.4 asks Cache Components apps to choose, and the app sets `partialPrefetching: false`. Next 17 will force it on, so adopt it in its own slice before then: opt routes in one at a time with `export const prefetch = 'partial'`, clear the dev-overlay instant-navigation insights, and check back/forward in Chrome on `next build && next start`, since prefetching doesn't run in `next dev`.
-
----
-
-## v1.1.0 — Progress Pulse (opt-in monthly score digest)
-
-**Goal:** The retention loop. Signed-in users opt in (typed email, double opt-in — OAuth scope stays `read:user`) to a monthly email showing how their score moved: total/tier/bucket deltas + badges gained/lost, deterministic content only, no LLM. Email provider: originally the pack's Mailgun offer, but Sinch terminated new student claims (found 2026-07-11) — the slice's sender abstraction stands; pick a free-tier provider (likely Resend, 3K/mo) at implementation time, sending from `mg.skillissue.tech`. Implements the "Engineering Evolution Tracking" idea below in email form.
-
-**Design spec:** [`docs/superpowers/specs/2026-07-10-github-education-upgrades-design.md`](./docs/superpowers/specs/2026-07-10-github-education-upgrades-design.md) (§4).
-
-**Shape:** `email_subscriptions` table + `app/email/` (Mailgun via `httpx`, delta computation, template) + tokenized confirm/unsubscribe routes + daily due-based cron (`CRON_SECRET` pattern, per-sub fail-open, send only when something changed) + `/me` opt-in card + privacy-page clause.
-
-**Exit criteria:**
-- [ ] Opt-in → confirm → digest → unsubscribe loop verified in prod with a real inbox.
-- [ ] Delta computation fully unit-tested (up/down/flat, tier change, badges, first digest).
-- [ ] Mid-batch failure skips the sub, logs to Sentry, completes the rest.
-- [ ] Privacy page updated; `CHANGELOG.md` `[1.1.0]`; tag `v1.1.0`; release.
 
 ---
 
@@ -1228,7 +1292,12 @@ The long-term play: Skill Issue is the *reputation layer for developers*, not a 
 - **Career Timeline** — animated history of a developer's growth
 - **Hiring Mode** — recruiter dashboard with shortlists
 - **Skill Graphs** — visualize stack expertise as a graph
-- **Engineering Evolution Tracking** — month-over-month deltas → email form scheduled as **v1.1.0 Progress Pulse** above; richer in-app timelines remain a future idea
+- **Engineering Evolution Tracking** — month-over-month deltas → scheduled as **v1.3.0 Progress** above (in-app history, then the Progress Pulse email)
+- **From the 2026-12-01 audit's brainstorm (tools for users, Shaan's choice):**
+  - **Repo-by-repo checklist** — which repos have a README, tests, CI, deployment files and a licence, from data ingestion already reads; per-repo fixes.
+  - **Pinned-repo advisor** — which repositories to pin, from the same per-repo signals (recruiters look at pins first).
+  - **Compare two developers** — side-by-side buckets, tiers and badges.
+  - **Public scoring rules page** — every signal, threshold and weight, so "explainable" can be checked.
 
 ---
 
