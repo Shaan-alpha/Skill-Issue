@@ -18,14 +18,16 @@ afterEach(() => {
 });
 
 describe("GET /badge/<login>.svg", () => {
-  it("passes the backend's badge and its cache headers through", async () => {
+  // In production the backend answers through Vercel's edge, which keeps any
+  // Vercel-CDN-Cache-Control for itself: the lifetime arrives in its own header.
+  it("caches the backend's badge on the CDN for the lifetime the backend names", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response("<svg>data</svg>", {
         status: 200,
         headers: {
           "Content-Type": "image/svg+xml",
           "Cache-Control": "max-age=300",
-          "Vercel-CDN-Cache-Control": "max-age=600",
+          "X-Badge-CDN-Max-Age": "600",
         },
       }),
     );
@@ -33,8 +35,6 @@ describe("GET /badge/<login>.svg", () => {
 
     const r = await call("Shaan-alpha.svg");
 
-    // A fresh address each time: the CDN caches this route's answer, never the
-    // backend's as well, or a badge turned off would linger twice as long.
     expect(fetchMock.mock.calls[0][0]).toMatch(
       /^https:\/\/skillissue\.tech\/_\/backend\/badge\/Shaan-alpha\.svg\?fresh=\d+$/,
     );
@@ -43,6 +43,24 @@ describe("GET /badge/<login>.svg", () => {
     expect(r.headers.get("content-type")).toBe("image/svg+xml");
     expect(r.headers.get("cache-control")).toBe("max-age=300");
     expect(r.headers.get("vercel-cdn-cache-control")).toBe("max-age=600");
+    expect(r.headers.get("x-badge-cdn-max-age")).toBeNull();
+  });
+
+  it("leaves the CDN out when the backend names no lifetime", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("<svg>neutral</svg>", {
+          status: 200,
+          headers: { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" },
+        }),
+      ),
+    );
+
+    const r = await call("Shaan-alpha.svg");
+
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    expect(r.headers.get("vercel-cdn-cache-control")).toBeNull();
   });
 
   it("answers with the neutral badge, never cached, when the backend errors", async () => {

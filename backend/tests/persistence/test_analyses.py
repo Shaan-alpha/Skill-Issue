@@ -1,12 +1,13 @@
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from app.db.models import Analysis, User
 from app.persistence.analyses import (
     AnalysisNotFound,
     get_analysis_by_slug,
+    get_badge_run,
     get_user_analysis_by_target,
     list_user_analyses,
     record_run,
@@ -35,6 +36,35 @@ async def test_a_new_analysis_has_its_badge_off(db):
     u = await _user(db)
     a = await upsert_analysis(db, user_id=u.id, target_login="octocat", target_github_id=583231)
     assert a.badge_enabled is False
+
+
+async def test_the_badge_lookup_reads_its_index(db):
+    """The badge route has no rate limiter, so a lookup must not scan every
+    analysis: the partial index has to match the query's own `IS true`."""
+    u = await _user(db, login="octocat")
+    a = await upsert_analysis(db, user_id=u.id, target_login="octocat")
+    a.badge_enabled = True
+    await db.commit()
+
+    statements = []
+
+    def grab(_conn, _cursor, statement, parameters, _context, _executemany):
+        statements.append((statement, parameters))
+
+    engine = db.bind.sync_engine
+    event.listen(engine, "before_cursor_execute", grab)
+    try:
+        await get_badge_run(db, "OctoCat")
+    finally:
+        event.remove(engine, "before_cursor_execute", grab)
+    sql, params = statements[-1]
+
+    conn = await db.connection()
+    await conn.exec_driver_sql("SET LOCAL enable_seqscan = off")
+    rows = await conn.exec_driver_sql("EXPLAIN " + sql, params)
+    plan = " ".join(row[0] for row in rows)
+
+    assert "idx_analyses_badge_target" in plan
 
 
 async def test_upsert_returns_existing_on_same_user_target(db):

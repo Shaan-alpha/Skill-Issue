@@ -29,7 +29,16 @@ def upgrade() -> None:
         "analyses",
         sa.Column("badge_enabled", sa.Boolean(), nullable=False, server_default=sa.false()),
     )
+    # The badge route has no rate limiter, so its lookup reads an index rather
+    # than scanning analyses. Built empty: no badge is on yet.
+    op.create_index(
+        "idx_analyses_badge_target",
+        "analyses",
+        [sa.text("lower(target_login)")],
+        postgresql_where=sa.text("badge_enabled IS TRUE"),
+    )
 
 
 def downgrade() -> None:
+    op.drop_index("idx_analyses_badge_target", table_name="analyses")
     op.drop_column("analyses", "badge_enabled")

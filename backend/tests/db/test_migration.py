@@ -99,10 +99,21 @@ async def test_migration_adds_badge_enabled_and_drops_it_on_downgrade(
             text("INSERT INTO analyses (user_id, target_login) SELECT id, 'octocat' FROM users")
         )
         enabled = (await conn.execute(text("SELECT badge_enabled FROM analyses"))).scalar_one()
+        index = (
+            await conn.execute(
+                text(
+                    "SELECT indexdef FROM pg_indexes WHERE indexname = 'idx_analyses_badge_target'"
+                )
+            )
+        ).scalar_one_or_none()
     await engine.dispose()
     assert "badge_enabled" in columns
     assert columns["badge_enabled"]["nullable"] is False
     assert enabled is False
+    # The badge lookup's index, matching the query's own `IS true`.
+    assert index is not None
+    assert "lower(target_login)" in index
+    assert "WHERE (badge_enabled IS TRUE)" in index
 
     with ThreadPoolExecutor(max_workers=1) as pool:
         await loop.run_in_executor(pool, _run_alembic, "downgrade", "20260525_0002")

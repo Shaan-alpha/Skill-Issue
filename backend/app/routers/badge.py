@@ -9,6 +9,7 @@ matters.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 
@@ -25,13 +26,19 @@ router = APIRouter(tags=["badge"])
 # GitHub logins: 1-39 letters, digits and single hyphens, no hyphen at either end.
 _LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}")
 
-# A tier changes slowly: GitHub's proxy and browsers re-check every 5 minutes,
-# the CDN keeps a data badge 10 (so turning it off shows within about 15) and
-# the neutral one a minute (so turning it on shows soon).
-_DATA = {"Cache-Control": "max-age=300", "Vercel-CDN-Cache-Control": "max-age=600"}
-_NEUTRAL = {"Cache-Control": "max-age=300", "Vercel-CDN-Cache-Control": "max-age=60"}
+# A tier changes slowly: GitHub's proxy and browsers keep a data badge 5
+# minutes and the CDN 10, so turning it off shows within about 15; the neutral
+# badge is kept a minute at each, so turning it on shows within about 2. The
+# CDN lifetime rides in X-Badge-CDN-Max-Age, which the frontend route sets as
+# its own Vercel-CDN-Cache-Control: Vercel's edge strips that header itself on
+# the way back to the route, and the route's answer is the one worth caching.
+_DATA = {"Cache-Control": "max-age=300", "X-Badge-CDN-Max-Age": "600"}
+_NEUTRAL = {"Cache-Control": "max-age=60", "X-Badge-CDN-Max-Age": "60"}
 # A failure is never cached, so the real badge returns on the next request.
 _FAILED = {"Cache-Control": "no-store"}
+# The frontend gives up after 5 s; a lookup past this answers as a failure
+# instead of holding a connection for nobody.
+_LOOKUP_SECONDS = 3.0
 
 
 def _svg(body: str, headers: dict[str, str]) -> Response:
@@ -48,11 +55,11 @@ async def readme_badge(file: str) -> Response:
     if not _LOGIN.fullmatch(login):
         return _svg(neutral_badge(), _NEUTRAL)
     try:
-        # Its own session, not the DbSession dependency: a missing or failing
-        # database must still yield an image.
+        # Its own session, not the DbSession dependency: a missing, failing or
+        # hanging database must still yield an image.
         async with SessionLocal() as db:
-            found = await get_badge_run(db, login)
-    except Exception:  # any failure still answers with an image
+            found = await asyncio.wait_for(get_badge_run(db, login), timeout=_LOOKUP_SECONDS)
+    except Exception:
         logger.warning("badge.lookup_failed", exc_info=True)
         return _svg(neutral_badge(), _FAILED)
     if found is None:

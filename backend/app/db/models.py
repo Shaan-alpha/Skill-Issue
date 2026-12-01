@@ -15,6 +15,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -117,6 +118,14 @@ class Analysis(Base):
         UniqueConstraint("user_id", "target_login", name="uq_analyses_user_target"),
         Index("idx_analyses_user_id", "user_id"),
         Index("idx_analyses_target_login", "target_login"),
+        # The README badge's lookup (v1.2.0), on a route with no rate limiter.
+        # Only rows with a badge on; the predicate must match the query's own
+        # `IS true`, or Postgres won't use it.
+        Index(
+            "idx_analyses_badge_target",
+            text("lower(target_login)"),
+            postgresql_where=text("badge_enabled IS TRUE"),
+        ),
     )
 
 

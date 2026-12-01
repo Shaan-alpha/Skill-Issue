@@ -1,5 +1,6 @@
 """v1.2.0: GET /badge/<login>.svg — always an image, never an analysis."""
 
+import asyncio
 from datetime import UTC, datetime
 
 import pytest
@@ -12,8 +13,11 @@ from app.db.models import User
 from app.main import app
 from app.persistence.analyses import record_run, upsert_analysis
 
-DATA = {"cache-control": "max-age=300", "vercel-cdn-cache-control": "max-age=600"}
-NEUTRAL = {"cache-control": "max-age=300", "vercel-cdn-cache-control": "max-age=60"}
+# The CDN lifetime travels in a header Vercel's edge passes on, for the
+# frontend route to set as its own Vercel-CDN-Cache-Control.
+DATA = {"cache-control": "max-age=300", "x-badge-cdn-max-age": "600"}
+NEUTRAL = {"cache-control": "max-age=60", "x-badge-cdn-max-age": "60"}
+FAILED = {"cache-control": "no-store", "x-badge-cdn-max-age": None}
 
 
 @pytest_asyncio.fixture
@@ -53,7 +57,8 @@ async def _get(path: str):
 
 
 def _headers(r) -> dict[str, str | None]:
-    return {k: r.headers.get(k) for k in ("cache-control", "vercel-cdn-cache-control")}
+    assert "vercel-cdn-cache-control" not in r.headers
+    return {k: r.headers.get(k) for k in ("cache-control", "x-badge-cdn-max-age")}
 
 
 def _is_neutral(r) -> bool:
@@ -117,7 +122,22 @@ async def test_a_database_failure_is_neutral_and_never_cached(badge_db, monkeypa
     r = await _get("/badge/Shaan-alpha.svg")
 
     assert _is_neutral(r)
-    assert _headers(r) == {"cache-control": "no-store", "vercel-cdn-cache-control": None}
+    assert _headers(r) == FAILED
+
+
+async def test_a_database_that_hangs_still_gets_an_answer_in_time(badge_db, monkeypatch):
+    """The frontend gives up after 5 s; the lookup must not hold a connection after it."""
+
+    async def _hangs(*_args, **_kwargs):
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr("app.routers.badge.get_badge_run", _hangs)
+    monkeypatch.setattr("app.routers.badge._LOOKUP_SECONDS", 0.05)
+
+    r = await asyncio.wait_for(_get("/badge/Shaan-alpha.svg"), timeout=5)
+
+    assert _is_neutral(r)
+    assert _headers(r) == FAILED
 
 
 async def test_a_path_that_is_not_an_svg_is_not_a_badge(badge_db):
