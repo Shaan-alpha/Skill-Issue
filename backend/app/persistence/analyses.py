@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import aliased
 
-from app.db.models import Analysis, AnalysisRun
+from app.db.models import Analysis, AnalysisRun, User
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +17,10 @@ Sort = Literal["recent", "score_desc", "score_asc"]
 
 class AnalysisNotFound(Exception):
     """Raised when an analysis id does not exist or the caller is not the owner."""
+
+
+class NotOwnProfile(Exception):
+    """Raised when a README badge is asked of an analysis of someone else's profile."""
 
 
 def _new_slug() -> str:
@@ -139,6 +143,22 @@ async def revoke_share_slug(db: AsyncSession, *, analysis_id: int, owner_id: int
     a.updated_at = datetime.now(UTC)
     await db.flush()
     return removed
+
+
+async def set_badge_enabled(
+    db: AsyncSession, *, analysis_id: int, owner: User, enabled: bool
+) -> None:
+    """Turn the owner's README badge on or off (v1.2.0).
+
+    Only the analysis of the owner's own profile carries a badge: a saved
+    analysis of anyone else can't put one on their profile.
+    """
+    a = await _owned_analysis(db, analysis_id, owner.id)
+    if a.target_login.lower() != owner.github_login.lower():
+        raise NotOwnProfile()
+    a.badge_enabled = enabled
+    a.updated_at = datetime.now(UTC)
+    await db.flush()
 
 
 async def delete_analysis(db: AsyncSession, *, analysis_id: int, owner_id: int) -> str | None:

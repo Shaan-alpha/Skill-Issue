@@ -9,8 +9,10 @@ from app.db.models import User
 from app.db.session import DbSession
 from app.persistence.analyses import (
     AnalysisNotFound,
+    NotOwnProfile,
     delete_analysis,
     revoke_share_slug,
+    set_badge_enabled,
     set_share_slug,
 )
 from app.settings import settings
@@ -67,6 +69,38 @@ async def revoke_share(
     # the next request 404s with no stale window.
     if removed_slug:
         background_tasks.add_task(revalidate_share_slug, removed_slug)
+    return Response(status_code=204)
+
+
+async def _set_badge(db: DbSession, analysis_id: int, user: User, *, enabled: bool) -> None:
+    try:
+        await set_badge_enabled(db, analysis_id=analysis_id, owner=user, enabled=enabled)
+    except AnalysisNotFound as exc:
+        raise HTTPException(status_code=403, detail={"error": "not_owner_or_missing"}) from exc
+    except NotOwnProfile as exc:
+        raise HTTPException(status_code=403, detail={"error": "not_own_profile"}) from exc
+
+
+@router.post("/{analysis_id}/badge")
+async def turn_badge_on(
+    analysis_id: int,
+    db: DbSession,
+    user: Annotated[User, Depends(require_user)],
+    _origin: Annotated[None, Depends(require_trusted_origin)],
+) -> dict[str, Any]:
+    """v1.2.0: the owner's README badge shows their tier and score from now on."""
+    await _set_badge(db, analysis_id, user, enabled=True)
+    return {"badge_enabled": True}
+
+
+@router.delete("/{analysis_id}/badge", status_code=status.HTTP_204_NO_CONTENT)
+async def turn_badge_off(
+    analysis_id: int,
+    db: DbSession,
+    user: Annotated[User, Depends(require_user)],
+    _origin: Annotated[None, Depends(require_trusted_origin)],
+) -> Response:
+    await _set_badge(db, analysis_id, user, enabled=False)
     return Response(status_code=204)
 
 
