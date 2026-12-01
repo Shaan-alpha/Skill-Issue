@@ -230,7 +230,7 @@ describe("HistoryGrid deletes", () => {
   it("says only that a private analysis is removed", () => {
     remove({});
 
-    expect(screen.getByText("Analysis removed")).toBeInTheDocument();
+    expect(screen.getByText("Analysis removed.")).toBeInTheDocument();
   });
 
   it("records the delete once it commits", async () => {

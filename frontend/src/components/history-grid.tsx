@@ -14,7 +14,7 @@ function removedMessage(item: SavedAnalysis): string {
   const parts = ["Analysis removed."];
   if (item.is_public) parts.push("Its public link stops working.");
   if (item.badge_enabled) parts.push("Your README badge turns off.");
-  return parts.length === 1 ? "Analysis removed" : parts.join(" ");
+  return parts.join(" ");
 }
 
 export function HistoryGrid({ analyses }: { analyses: SavedAnalysis[] }) {
@@ -131,13 +131,13 @@ export function HistoryGrid({ analyses }: { analyses: SavedAnalysis[] }) {
       {pending && (
         <div
           role="status"
-          className="fixed inset-x-0 bottom-6 z-50 mx-auto flex w-fit items-center gap-3 rounded-full border border-border bg-card/90 px-4 py-2 text-sm shadow-lg backdrop-blur"
+          className="fixed inset-x-4 bottom-6 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-border bg-card/90 px-4 py-2 text-sm shadow-lg backdrop-blur"
         >
           <span className="text-muted-foreground">{removedMessage(pending)}</span>
           <button
             type="button"
             onClick={handleUndo}
-            className="relative tap-target font-medium text-accent hover:underline"
+            className="relative tap-target shrink-0 font-medium text-accent hover:underline"
           >
             Undo
           </button>
