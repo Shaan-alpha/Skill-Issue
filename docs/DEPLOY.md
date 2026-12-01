@@ -106,12 +106,14 @@ Or via `vercel env pull` if you don't have Sensitive vars locked down (they retu
 
 After the first migration: every subsequent push that includes a new migration runs it automatically against Vercel's connected Neon branch — **wait, no.** We don't auto-run migrations. The agent or user runs `alembic upgrade head` manually as the immediately-next action after deploying schema-changing commits.
 
+**v1.2.0 runs it first.** Its migration (`20261202_0003`, `analyses.badge_enabled`) must be applied **before** the deploy: the new code reads the column in `/me`, the nightly refresh and the badge. The column is additive, so the running release ignores it until then.
+
 ## Verifying a deploy
 
 ```bash
 # Health — should report db=up and cache=up after Upstash is provisioned
 curl https://<your-vercel-host>/_/backend/health
-# -> {"status":"ok","version":"1.1.0","db":"up","cache":"up"}
+# -> {"status":"ok","version":"1.2.0","db":"up","cache":"up"}
 
 # Anonymous analyze
 curl https://<your-vercel-host>/_/backend/analyze/octocat
@@ -122,6 +124,10 @@ file /tmp/og.png  # PNG image data, 1200 x 630
 
 # Narrative stream (SSE)
 curl -N "https://<your-vercel-host>/_/backend/narrative/octocat?mode=roast"
+
+# README badge (v1.2.0): always an SVG; the neutral one unless its owner turned it on
+curl -sI https://<your-vercel-host>/badge/octocat.svg
+# -> content-type: image/svg+xml, cache-control: max-age=300
 ```
 
 If the analyze route 500s, hit `Vercel dashboard → Runtime Logs` for the backend service — the FastAPI traceback shows up there.
@@ -149,8 +155,9 @@ time curl -s -o /dev/null https://<your-vercel-host>/_/backend/analyze/octocat
 
 Cold call: ~5-8s. Warm call (cached): ≤200ms p95 target. If the warm call isn't fast, check `/health` for `cache: "up"` and verify the env vars survived the deploy.
 
-## Known limits as of v1.1.0
+## Known limits as of v1.2.0
 
+- **A README badge turned off can show its tier for about 15 minutes** (10 on Vercel's CDN, 5 at GitHub's image proxy). The badge dialog says so. A badge turned on shows within a minute or two.
 - **Reports stored before v1.1.0 have no level-up plan.** Share pages and saved analyses read the latest stored run, so until the daily refresh (or a re-analysis) writes a v1.1.0 report, their plan card says "Re-analyze to see the level-up plan" and their cards show no "Not yet" rows.
 - **Sentry source-map upload not wired.** Frontend stack traces in Sentry show minified function names — runtime capture still works, only symbolication is degraded. Re-add the `withSentryConfig` wrapper once `SENTRY_AUTH_TOKEN` / `SENTRY_ORG` / `SENTRY_PROJECT` are provisioned.
 - **Sentry alert rules not wired.** The integration ships without thresholds; needs ~1 week of baseline data first.

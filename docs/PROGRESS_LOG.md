@@ -19,6 +19,29 @@ Format:
 
 ---
 
+## 2026-12-02 — Claude (Opus 5.5) with Shaan — v1.2.0: share everywhere + README badge
+
+**Slice:** v1.2.0. Design spec `docs/superpowers/specs/2026-12-02-v1.2.0-share-everywhere-design.md`, plan `docs/superpowers/plans/2026-12-02-v1.2.0-share-everywhere.md`; ledger in the gitignored `.superpowers/sdd/2026-12-02-v1.2.0-share-everywhere/`.
+
+**Done:**
+- **Design and plan.** Shaan chose the backend drawing the badge (approach A); signing in to get yours; a badge that shows data only once its owner turns it on, which needs a flag and so a migration he runs; the snapshot link inside the Share menu; and native execution with one reviewer at the end. Eleven tasks, each test-first, with mutation checks on the guards.
+- **Backend:** `analyses.badge_enabled` (migration `20261202_0003`). Revoking keeps the slug and creating the link again restores it. New routes: `POST`/`DELETE /analyses/{id}/badge`, `GET /me/analyses/by-target/{login}`, and `badge_enabled` on `/me/analyses`. `GET /badge/{login}.svg` draws a shields-style SVG measured with the 11 px Verdana table, answers with the neutral badge for anything else, and never caches a failure. The nightly refresh puts badge owners first and runs until its deadline instead of stopping at 25.
+- **Frontend:** a Share menu on every report (copy, the share sheet, X, LinkedIn, the share card). The owner's snapshot items and the README badge dialog sit in that menu, and revoking asks first. `/badge/[file]` passes the backend's image and headers through. A delete says what stops working. PostHog gains `report_shared` and `analysis_deleted`.
+- **Verification so far:** backend 1082 passed against Postgres 18 on port 54329 (0 skipped); frontend 269 tests, tsc, ESLint silent.
+
+**Decisions:** the ledger's rulings, each with what it costs if wrong. The ones that shape behaviour: the route takes the whole file name, so `/badge/.svg` is an image too; a login with a slash, even encoded, is a 404; when GitHub has reassigned a login, the newest run wins; the refresh orders badge owners, then own profiles, then the rest; the frontend's fallback is the backend's neutral badge embedded byte for byte; a delete is recorded once the backend confirms it.
+
+**Learned / surprises:**
+- Base UI's Menu unmounts its items when it closes, so a dialog opened from a menu item has to live outside the popup. The owner's part wraps the menu instead of passing items into it.
+- The frontend route first fetched the backend through Vercel's CDN, which would have cached a badge at both layers: about 25 minutes to turn one off instead of 15. The backend fetch now carries a fresh query string.
+- ASGI decodes `%2F` before routing, so a hand-mangled login with an encoded slash never reaches the badge route.
+
+**Blocked / open:** Shaan runs `alembic upgrade head` against production **before** the merge. F-09's PostHog lookup is still his; deletes and revokes are recorded from this release on.
+
+**Next:** full verification, the Chrome sweep, the fresh-context review, then the PR.
+
+---
+
 ## 2026-12-02 — Claude (Opus 5.5) with Shaan — v1.1.0 released
 
 **Slice:** v1.1.0 closeout.

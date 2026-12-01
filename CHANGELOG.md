@@ -10,6 +10,25 @@ Every version listed here must correspond to a slice in [`PLAN.md`](./PLAN.md) w
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-02
+
+Pass a report on from anywhere, and show your tier on your GitHub profile. **No scores change.**
+
+### Added
+- **A Share button on every report, for everyone.** Copy the link, use your phone's share sheet, post it to X or LinkedIn, or open the share card. Until now only a signed-in owner could share.
+- **A README badge for your GitHub profile.** On your own report, signed in, the Share menu has "README badge". Turn it on and copy the snippet: it shows your tier and score and links to your report. It refreshes each night, and nothing shows until you turn it on.
+
+### Changed
+- **Snapshot links survive a revoke.** Revoking now asks first, a live link can be copied again, and sharing a revoked report again brings back the same link, so copies of it work again.
+- **Your snapshot link lives in the Share menu** with everything else, instead of a row of its own.
+- **Deleting a shared analysis says what stops working:** its public link and, for your own profile, your README badge.
+
+### Fixed
+- **Your own report offers your snapshot link and badge however many reports you've saved.** Past your 20 most recent, the share controls used to go missing.
+
+### Internal
+- One database change: a flag for the opt-in badge. Each night badge owners refresh first, and a run refreshes as many saved analyses as it has time for instead of 25.
+
 ## [1.1.0] — 2026-12-01
 
 Every report now says what to do next. **No scores change.**
