@@ -78,4 +78,20 @@ describe("a report while the session is still loading", () => {
     expect(screen.getByRole("heading", { name: "Scoring Matrix" })).toBeInTheDocument();
     expect(screen.getByText("Sign in to save this report and see it change")).toBeInTheDocument();
   });
+
+  // The owner's Share menu reads the session too (v1.2.0): only its own
+  // boundary keeps that read from taking the report with it.
+  it("keeps the owner's report and its Share button on screen", () => {
+    renderWhileTheSessionLoads(
+      <ResultsView
+        report={report}
+        username="octocat"
+        own={{ id: 7, isPublic: true, shareSlug: "abc123def456", badgeEnabled: false }}
+      />,
+    );
+
+    expect(screen.queryByText("page skeleton")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Scoring Matrix" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+  });
 });
